@@ -41,7 +41,7 @@ def grade_submission(problem, query):
         "feedback": (
             "Correct. Your query returns the expected result."
             if is_correct
-            else "Not quite yet. Compare your output with the expected result."
+            else _describe_difference(user_result, expected_result, order_matters)
         ),
         "user_result": user_result,
         "expected_result": None if is_correct else expected_result,
@@ -78,6 +78,47 @@ def _results_match(user_result, expected_result, order_matters):
     return sorted(_row_key(row) for row in user_rows) == sorted(
         _row_key(row) for row in expected_rows
     )
+
+
+def _describe_difference(user_result, expected_result, order_matters):
+    """Say how a wrong result differs, reporting the first difference only."""
+    columns = user_result.get("columns", [])
+    expected_columns = expected_result.get("columns", [])
+    if columns != expected_columns:
+        if sorted(columns) == sorted(expected_columns):
+            return (
+                "Your columns are in the wrong order. "
+                f"Return them as {', '.join(expected_columns)}."
+            )
+        return (
+            f"Your column names don't match. You returned {', '.join(columns)}; "
+            f"the task needs {', '.join(expected_columns)}."
+        )
+
+    rows = [_row_key(row) for row in user_result.get("rows", [])]
+    expected_rows = [_row_key(row) for row in expected_result.get("rows", [])]
+    if len(rows) != len(expected_rows):
+        noun = "row" if len(rows) == 1 else "rows"
+        return (
+            f"Your query returned {len(rows)} {noun}; "
+            f"the expected result has {len(expected_rows)}."
+        )
+
+    if order_matters and rows != expected_rows and sorted(rows) == sorted(expected_rows):
+        return "You have the right rows in the wrong order. Check your ORDER BY."
+
+    wrong_columns = [
+        name
+        for index, name in enumerate(expected_columns)
+        if sorted(row[index] for row in rows)
+        != sorted(row[index] for row in expected_rows)
+    ]
+    if wrong_columns:
+        return (
+            "The column names and row count match, "
+            f"but some values differ in {', '.join(wrong_columns)}."
+        )
+    return "The column names and row count match, but some rows differ."
 
 
 def _row_key(row):

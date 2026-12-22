@@ -250,6 +250,14 @@ test("lesson workspace shows tutorial, editor, and schema", async ({ page }) => 
   await expect(page.getByRole("cell", { name: "Alice" })).toBeVisible();
 });
 
+test("the task lists the columns the answer has to return", async ({ page }) => {
+  await page.goto("/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg");
+
+  await expect(
+    page.getByRole("list", { name: "Columns to return, in order" }).getByRole("listitem"),
+  ).toHaveText(["department_id", "total_salary"]);
+});
+
 test.describe("workspace", () => {
   const lessonPath =
     "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
