@@ -1,125 +1,100 @@
 <template>
   <section class="page module-page">
-    <RouterLink class="back-link" to="/roadmap">Back to Roadmap</RouterLink>
-
     <LoadingState v-if="isLoading" message="Loading module..." />
     <ErrorState v-else-if="errorMessage" title="Could not load module" :message="errorMessage" />
-    <div v-else class="module-layout">
-      <aside class="card module-nav">
-        <h2>Modules</h2>
-        <RouterLink
-          v-for="roadmapModule in roadmapModules"
-          :key="roadmapModule.id"
-          class="module-nav-link"
-          :to="`/roadmap/${roadmapModule.id}`"
-          @mouseenter="prefetchModule(roadmapModule.id)"
-          @focus="prefetchModule(roadmapModule.id)"
-        >
-          <span>{{ String(roadmapModule.order).padStart(2, "0") }}</span>
-          <strong>{{ roadmapModule.title }}</strong>
-          <small>{{ roadmapModule.lessons_count || 0 }}</small>
-        </RouterLink>
-      </aside>
+    <template v-else>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <RouterLink to="/roadmap">Roadmap</RouterLink>
+        <span aria-hidden="true">/</span>
+        <span>Module {{ moduleData.order }}</span>
+      </nav>
 
-      <main class="module-main">
-        <section v-if="earlierModule" class="card order-notice">
-          <h2>Suggested order</h2>
-          <p>
-            Modules build on each other, but you can start anywhere.
-            <RouterLink :to="`/roadmap/${earlierModule.id}`">
-              Start with {{ earlierModule.title }}
-            </RouterLink>
-          </p>
-        </section>
+      <header class="page-header">
+        <p class="page-eyebrow">
+          Module {{ moduleData.order }}
+          {{ roadmapModules.length ? `of ${roadmapModules.length}` : "" }}
+        </p>
+        <h1 class="page-title">{{ moduleData.title }}</h1>
+        <p class="page-subtitle">{{ moduleData.goal }}</p>
+      </header>
 
-        <header class="module-header card">
-          <div>
-            <p class="page-eyebrow">Roadmap module</p>
-            <h1>{{ moduleData.title }}</h1>
-            <p>{{ moduleData.goal }}</p>
-          </div>
-          <div class="header-meta">
-            <DifficultyBadge :difficulty="moduleData.difficulty" />
-            <span
-              class="badge"
-              :class="{ 'badge-easy': moduleStatus === 'Completed', 'badge-medium': moduleStatus === 'In Progress' }"
-            >
-              {{ moduleStatus }}
-            </span>
-          </div>
-        </header>
+      <section v-if="earlierModule" class="order-notice">
+        <h2>Suggested order</h2>
+        <p>
+          Modules build on each other, but you can start anywhere.
+          <RouterLink :to="`/roadmap/${earlierModule.id}`">
+            Start with {{ earlierModule.title }}
+          </RouterLink>
+        </p>
+      </section>
 
-        <section class="card concept-panel">
-          <h2>Concepts</h2>
-          <div class="concept-list">
-            <ConceptBadge
-              v-for="concept in moduleData.concepts || []"
-              :key="concept"
-              :concept="concept"
-            />
-          </div>
-        </section>
+      <div class="split">
+        <div class="split-main">
+          <section class="lesson-section">
+            <h2 class="card-title">Lessons</h2>
+            <ol v-if="moduleData.lessons.length">
+              <li v-for="(lesson, index) in moduleData.lessons" :key="lesson.id">
+                <LessonCard
+                  :lesson="lesson"
+                  :index="index"
+                  :status="getLessonStatus(moduleData.id, lesson.id, progress)"
+                  :recommended="lesson.id === recommendedLessonId"
+                />
+              </li>
+            </ol>
+            <p v-else class="muted no-lessons">
+              Lessons for this module will be added later.
+            </p>
+          </section>
 
-        <section class="lesson-section">
-          <div class="section-row">
-            <h2>Lessons</h2>
-            <span class="badge">{{ moduleData.lessons.length }} ready</span>
-          </div>
-          <div v-if="moduleData.lessons.length" class="lesson-list">
-            <LessonCard
-              v-for="(lesson, index) in moduleData.lessons"
-              :key="lesson.id"
-              :lesson="lesson"
-              :index="index"
-              :status="getLessonStatus(moduleData.id, lesson.id, progress)"
-              :recommended="lesson.id === recommendedLessonId"
-            />
-          </div>
-          <EmptyState
-            v-else
-            title="Lessons for this module will be added later."
-            message="This module is planned, but its tutorial content has not been written yet."
+          <BossProblemCard
+            :module="moduleData"
+            :module-id="moduleData.id"
+            :boss-problem="moduleData.boss_problem"
+            :status="getBossStatus(moduleData.id, progress)"
+            :lessons-remaining="Boolean(recommendedLessonId)"
           />
-        </section>
-      </main>
+        </div>
 
-      <aside class="module-side">
-        <section class="card">
-          <h2>Module summary</h2>
-          <dl>
-            <div>
-              <dt>Lessons</dt>
-              <dd>{{ moduleData.lessons.length }}</dd>
-            </div>
-            <div>
-              <dt>Difficulty</dt>
-              <dd>{{ moduleData.difficulty }}</dd>
-            </div>
-            <div>
-              <dt>Progress</dt>
-              <dd>{{ moduleProgressPercent }}%</dd>
-            </div>
-          </dl>
-        </section>
+        <aside class="split-side">
+          <section class="card side-card">
+            <h2 class="card-title">Module progress</h2>
+            <ProgressBar :value="completedSteps" :max="totalSteps" label="Module steps completed" />
+            <p class="muted">
+              {{ completedSteps }} of {{ totalSteps }} steps.
+              <template v-if="minutesLeft">
+                About {{ minutesLeft }} minutes of lessons left.
+              </template>
+            </p>
+          </section>
 
-        <section v-if="buildsOnModules.length" class="card builds-on-panel">
-          <h2>Builds on</h2>
-          <ul>
-            <li v-for="moduleName in buildsOnModules" :key="moduleName">
-              {{ moduleName }}
-            </li>
-          </ul>
-        </section>
+          <section v-if="moduleData.concepts?.length" class="card side-card">
+            <h2 class="card-title">Concepts</h2>
+            <div class="chip-list">
+              <ConceptBadge
+                v-for="concept in moduleData.concepts"
+                :key="concept"
+                :concept="concept"
+              />
+            </div>
+          </section>
 
-        <BossProblemCard
-          :module="moduleData"
-          :module-id="moduleData.id"
-          :boss-problem="moduleData.boss_problem"
-          :status="getBossStatus(moduleData.id, progress)"
-          :lessons-remaining="Boolean(recommendedLessonId)"
-        />
-      </aside>
-    </div>
+          <section v-if="moduleData.difficulty" class="card side-card">
+            <h2 class="card-title">Difficulty</h2>
+            <p class="muted">{{ moduleData.difficulty }}</p>
+          </section>
+
+          <section v-if="buildsOnModules.length" class="card side-card">
+            <h2 class="card-title">Builds on</h2>
+            <ul>
+              <li v-for="related in buildsOnModules" :key="related.id">
+                <RouterLink :to="`/roadmap/${related.id}`">{{ related.title }}</RouterLink>
+              </li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -131,16 +106,14 @@ import { fetchModule, fetchRoadmap, prefetchModule } from "../api/roadmap";
 import BossProblemCard from "../components/roadmap/BossProblemCard.vue";
 import LessonCard from "../components/roadmap/LessonCard.vue";
 import ConceptBadge from "../components/ui/ConceptBadge.vue";
-import DifficultyBadge from "../components/ui/DifficultyBadge.vue";
-import EmptyState from "../components/ui/EmptyState.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
+import ProgressBar from "../components/ui/ProgressBar.vue";
 import {
   getBossStatus,
   getLessonStatus,
   getRecommendedLesson,
   getRecommendedModule,
-  getRoadmapModuleStatus,
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
@@ -154,12 +127,12 @@ const progress = ref(loadProgress());
 let unsubscribeProgress = null;
 
 const buildsOnModules = computed(() =>
-  (moduleData.value?.builds_on_modules || []).map((moduleId) => formatModuleName(moduleId)),
-);
-const moduleStatus = computed(() =>
-  moduleData.value
-    ? getRoadmapModuleStatus(moduleData.value, progress.value)
-    : "Not Started",
+  (moduleData.value?.builds_on_modules || []).map((moduleId) => ({
+    id: moduleId,
+    title:
+      roadmapModules.value.find((module) => module.id === moduleId)?.title ||
+      formatModuleName(moduleId),
+  })),
 );
 const earlierModule = computed(() => {
   const recommended = getRecommendedModule(roadmapModules.value, progress.value);
@@ -169,27 +142,34 @@ const earlierModule = computed(() => {
 const recommendedLessonId = computed(
   () => getRecommendedLesson(moduleData.value, progress.value)?.id,
 );
-const moduleProgressPercent = computed(() => {
+const unfinishedLessons = computed(() =>
+  (moduleData.value?.lessons || []).filter(
+    (lesson) =>
+      getLessonStatus(moduleData.value.id, lesson.id, progress.value) !== "Completed",
+  ),
+);
+const totalSteps = computed(
+  () =>
+    (moduleData.value?.lessons?.length || 0) + (moduleData.value?.boss_problem ? 1 : 0),
+);
+const completedSteps = computed(() => {
   if (!moduleData.value) {
     return 0;
   }
 
-  const lessonTotal = moduleData.value.lessons?.length || 0;
-  const bossTotal = moduleData.value.boss_problem ? 1 : 0;
-  const total = lessonTotal + bossTotal;
-
-  if (total === 0) {
-    return 0;
-  }
-
-  const completedLessons = (moduleData.value.lessons || []).filter(
-    (lesson) => getLessonStatus(moduleData.value.id, lesson.id, progress.value) === "Completed",
-  ).length;
-  const completedBoss =
+  const lessons =
+    (moduleData.value.lessons?.length || 0) - unfinishedLessons.value.length;
+  const boss =
     getBossStatus(moduleData.value.id, progress.value) === "Completed" ? 1 : 0;
 
-  return Math.round(((completedLessons + completedBoss) / total) * 100);
+  return lessons + boss;
 });
+const minutesLeft = computed(() =>
+  unfinishedLessons.value.reduce(
+    (total, lesson) => total + (lesson.estimated_minutes || 10),
+    0,
+  ),
+);
 
 onMounted(async () => {
   unsubscribeProgress = subscribeProgress((nextProgress) => {
@@ -242,141 +222,33 @@ function formatModuleName(moduleId) {
 </script>
 
 <style scoped>
-.module-layout {
-  display: grid;
-  grid-template-columns: 230px minmax(0, 1fr) 310px;
-  gap: var(--space-2);
-  align-items: start;
-}
-
-.module-main,
-.module-side,
-.module-nav,
-.lesson-section,
-.lesson-list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.module-side,
-.module-nav {
-  position: sticky;
-  top: 57px;
-}
-
-.module-nav {
-  align-content: start;
-}
-
-.module-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.module-header h1,
-.module-header p,
-.concept-panel h2,
-.section-row h2,
-.module-side h2,
-.module-nav h2,
-.builds-on-panel ul {
+h2,
+p {
   margin: 0;
 }
 
-.module-header h1 {
-  color: var(--color-text);
-  font-size: var(--font-lg);
-  line-height: 1.2;
-}
-
-.module-header p:not(.page-eyebrow) {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.4;
-}
-
-.header-meta,
-.concept-list,
-.section-row {
+.crumbs {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.header-meta {
-  justify-content: flex-end;
-}
-
-.concept-panel {
-  display: grid;
   gap: var(--space-2);
-}
-
-.section-row {
-  justify-content: space-between;
-  margin-bottom: 2px;
-}
-
-.section-row h2,
-.concept-panel h2,
-.module-side h2,
-.module-nav h2 {
-  font-size: var(--font-md);
-}
-
-.module-nav-link {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  align-items: center;
-  border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  padding: 6px;
+  font-weight: 600;
 }
 
-.module-nav-link:hover,
-.module-nav-link.router-link-active {
-  background: var(--color-primary-soft);
+.crumbs a {
   color: var(--color-primary);
 }
 
-.module-nav-link strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.module-nav-link span,
-.module-nav-link small {
-  font-weight: 800;
-}
-
-.builds-on-panel {
-  display: grid;
-  gap: var(--space-2);
-}
-
 .order-notice {
-  border-color: var(--color-primary);
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
   background: var(--color-primary-soft);
-}
-
-.order-notice h2,
-.order-notice p {
-  margin: 0;
+  padding: var(--space-4) 20px;
 }
 
 .order-notice h2 {
   font-size: var(--font-md);
-}
-
-.order-notice p {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
 }
 
 .order-notice a {
@@ -384,61 +256,52 @@ function formatModuleName(moduleId) {
   font-weight: 800;
 }
 
-.builds-on-panel ul {
-  display: grid;
-  gap: var(--space-1);
+.lesson-section {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.lesson-section > h2 {
+  padding: var(--space-4) 20px;
+  font-size: 18px;
+}
+
+ol,
+ul {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.builds-on-panel li {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  font-weight: 700;
-  padding: 5px 7px;
-}
-
-dl {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) 0 0;
-}
-
-dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+.lesson-section li {
   border-top: 1px solid var(--color-border);
-  padding-top: var(--space-1);
 }
 
-dt,
-dd {
-  margin: 0;
-  font-size: var(--font-xs);
+.no-lessons {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-4) 20px;
 }
 
-dt {
-  color: var(--color-text-muted);
+.side-card {
+  display: grid;
+  gap: 10px;
 }
 
-dd {
-  color: var(--color-text);
-  font-weight: 800;
-  text-align: right;
+.side-card ul {
+  display: grid;
+  gap: var(--space-2);
 }
 
-@media (max-width: 920px) {
-  .module-layout {
-    grid-template-columns: 1fr;
-  }
+.side-card a {
+  color: var(--color-primary);
+  font-weight: 700;
+}
 
-  .module-side,
-  .module-nav {
-    position: static;
-  }
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 </style>

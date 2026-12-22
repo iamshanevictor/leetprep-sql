@@ -1,5 +1,11 @@
 <template>
   <section class="workspace-page">
+    <WorkspaceHeader
+      :module-id="route.params.moduleId || ''"
+      :module-data="moduleData"
+      :current="route.params.lessonId || ''"
+    />
+
     <LoadingState v-if="isLoading" class="workspace-state" message="Loading lesson..." />
     <ErrorState
       v-else-if="errorMessage"
@@ -8,179 +14,80 @@
       :message="errorMessage"
     />
 
-    <div
+    <WorkspaceShell
       v-else
-      class="dense-workspace"
-      :class="{ 'has-lesson-nav': moduleData }"
+      :key="`${lesson.module_id}/${lesson.id}`"
+      v-model:query="query"
+      material-label="Lesson"
+      :prompt="lesson.practice.prompt"
+      :order-matters="Boolean(lesson.practice.order_matters)"
+      :schema="lesson.schema"
+      :seed-data="lesson.seed_data"
+      :hints="lesson.hints"
+      :sample-result="lesson.expected_result"
+      :user-result="userResult"
+      :expected-result="expectedResult"
+      :feedback="feedback"
+      :is-running="isRunning"
+      :is-submitting="isSubmitting"
+      @run="runQuery"
+      @submit="submitQuery"
+      @reset="resetWorkspace"
     >
-      <header class="workspace-topbar">
-        <div class="crumbs">
-          <RouterLink :to="`/roadmap/${route.params.moduleId}`">Module</RouterLink>
-          <span>/</span>
-          <strong>{{ lesson.title }}</strong>
+      <template #material>
+        <h1>{{ lesson.title }}</h1>
+        <p class="muted">{{ lesson.learning_objective }}</p>
+        <div class="lesson-facts">
+          <ConceptBadge v-for="concept in lesson.concepts" :key="concept" :concept="concept" />
+          <span v-if="lesson.estimated_minutes" class="muted">
+            About {{ lesson.estimated_minutes }} min
+          </span>
         </div>
-      </header>
-
-      <section v-if="moduleData" class="lesson-navigator">
-        <div class="lesson-nav-heading">
-          <div>
-            <p class="page-eyebrow">Current module</p>
-            <h2>{{ moduleData.title }}</h2>
-          </div>
-          <div class="lesson-nav-actions">
-            <RouterLink
-              v-if="previousLesson"
-              class="button button-secondary"
-              :to="`/roadmap/${route.params.moduleId}/lessons/${previousLesson.id}`"
-              @mouseenter="prefetchLesson(route.params.moduleId, previousLesson.id)"
-              @focus="prefetchLesson(route.params.moduleId, previousLesson.id)"
-            >
-              Previous
-            </RouterLink>
-            <RouterLink
-              v-if="nextLesson"
-              class="button button-primary"
-              :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
-              @mouseenter="prefetchLesson(route.params.moduleId, nextLesson.id)"
-              @focus="prefetchLesson(route.params.moduleId, nextLesson.id)"
-            >
-              Next Lesson
-            </RouterLink>
-          </div>
-        </div>
-        <div class="lesson-nav-list">
+        <TutorialPanel :tutorial="lesson.tutorial" />
+        <GuidedExamplePanel :guided-example="lesson.guided_example" />
+        <nav class="lesson-pager" aria-label="Previous and next lesson">
           <RouterLink
-            v-for="(moduleLesson, index) in moduleData.lessons"
-            :key="moduleLesson.id"
-            class="lesson-nav-link"
-            :to="`/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`"
-            @mouseenter="prefetchLesson(route.params.moduleId, moduleLesson.id)"
-            @focus="prefetchLesson(route.params.moduleId, moduleLesson.id)"
+            v-if="previousLesson"
+            class="button"
+            :to="`/roadmap/${route.params.moduleId}/lessons/${previousLesson.id}`"
           >
-            <span>{{ index + 1 }}</span>
-            <strong>{{ moduleLesson.title }}</strong>
+            Previous lesson
           </RouterLink>
           <RouterLink
-            v-if="moduleData.boss_problem"
-            class="lesson-nav-link boss-link"
-            :to="`/roadmap/${route.params.moduleId}/boss`"
-            @mouseenter="prefetchBossProblem(route.params.moduleId)"
-            @focus="prefetchBossProblem(route.params.moduleId)"
+            v-if="nextLesson"
+            class="button next"
+            :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
           >
-            <span>B</span>
-            <strong>{{ moduleData.boss_problem.title }}</strong>
+            Next lesson
           </RouterLink>
-        </div>
-      </section>
+        </nav>
+      </template>
 
-      <div class="workspace-columns">
-        <aside class="workspace-panel left-panel">
-          <section class="panel-section">
-            <p class="page-eyebrow">Lesson</p>
-            <h1>{{ lesson.title }}</h1>
-            <p>{{ lesson.learning_objective }}</p>
-            <div class="concept-list">
-              <ConceptBadge
-                v-for="concept in lesson.concepts"
-                :key="concept"
-                :concept="concept"
-              />
-            </div>
-          </section>
-
-          <section class="panel-section">
-            <TutorialPanel :tutorial="lesson.tutorial" />
-          </section>
-
-          <section class="panel-section">
-            <GuidedExamplePanel :guided-example="lesson.guided_example" />
-          </section>
-        </aside>
-
-        <main class="workspace-panel center-panel">
-          <section class="practice-strip">
-            <div>
-              <h2>Practice</h2>
-              <p>{{ lesson.practice.prompt }}</p>
-            </div>
-            <span class="badge">{{ lesson.practice.order_matters ? "Ordered" : "Any order" }}</span>
-          </section>
-
-          <section class="editor-section">
-            <SqlEditor
-              v-model="query"
-              :schema="lesson.schema"
-              :disabled="isRunning || isSubmitting"
-              @run="runQuery"
-            />
-            <div class="actions">
-              <button
-                class="button button-secondary"
-                type="button"
-                :disabled="isRunning || isSubmitting"
-                @click="runQuery"
-              >
-                {{ isRunning ? "Running..." : "Run Query" }}
-              </button>
-              <button
-                class="button button-primary"
-                type="button"
-                :disabled="isRunning || isSubmitting"
-                @click="submitQuery"
-              >
-                {{ isSubmitting ? "Submitting..." : "Submit Answer" }}
-              </button>
-            </div>
-          </section>
-
-          <FeedbackPanel :feedback="feedback" />
-
-          <section class="result-section">
-            <div class="result-header">
-              <h2>Your result</h2>
-              <span class="badge">DuckDB</span>
-            </div>
-            <ResultTable :result="userResult" empty-message="Run your query to see results." />
-          </section>
-
-          <section v-if="expectedResult" class="result-section">
-            <div class="result-header">
-              <h2>Expected result</h2>
-            </div>
-            <ResultTable :result="expectedResult" />
-          </section>
-        </main>
-
-        <aside class="workspace-panel right-panel">
-          <SchemaViewer :schema="lesson.schema" />
-          <SampleDataViewer :schema="lesson.schema" :seed-data="lesson.seed_data" />
-
-          <section class="panel-section">
-            <div class="result-header">
-              <h2>Expected output</h2>
-            </div>
-            <ResultTable
-              :result="lesson.expected_result"
-              empty-message="Expected output is not available."
-            />
-          </section>
-
-          <HintPanel :hints="lesson.hints" />
-        </aside>
-      </div>
-    </div>
+      <template #success-action>
+        <RouterLink
+          v-if="nextLesson"
+          class="button button-primary"
+          :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
+        >
+          Continue to next lesson
+        </RouterLink>
+        <RouterLink
+          v-else-if="moduleData?.boss_problem"
+          class="button button-primary"
+          :to="`/roadmap/${route.params.moduleId}/boss`"
+        >
+          Start boss challenge
+        </RouterLink>
+      </template>
+    </WorkspaceShell>
   </section>
 </template>
 
 <script setup>
-import FeedbackPanel from "../components/learning/FeedbackPanel.vue";
 import GuidedExamplePanel from "../components/learning/GuidedExamplePanel.vue";
-import HintPanel from "../components/learning/HintPanel.vue";
-import ResultTable from "../components/learning/ResultTable.vue";
-import SampleDataViewer from "../components/learning/SampleDataViewer.vue";
-import SchemaViewer from "../components/learning/SchemaViewer.vue";
-import SqlEditor from "../components/learning/SqlEditor.vue";
 import TutorialPanel from "../components/learning/TutorialPanel.vue";
+import WorkspaceHeader from "../components/learning/WorkspaceHeader.vue";
+import WorkspaceShell from "../components/learning/WorkspaceShell.vue";
 import ConceptBadge from "../components/ui/ConceptBadge.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
@@ -200,238 +107,48 @@ const {
   errorMessage,
   previousLesson,
   nextLesson,
-  prefetchBossProblem,
-  prefetchLesson,
   runQuery,
   submitQuery,
+  resetWorkspace,
 } = useLessonWorkspace();
 </script>
 
 <style scoped>
 .workspace-page {
-  height: 100%;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: var(--space-2);
 }
 
 .workspace-state {
   margin: var(--space-3);
 }
 
-.dense-workspace {
-  display: grid;
-  grid-template-rows: 38px minmax(0, 1fr);
-  gap: var(--space-2);
-  height: 100%;
-  min-height: 0;
-}
-
-.dense-workspace.has-lesson-nav {
-  grid-template-rows: 38px auto minmax(0, 1fr);
-}
-
-.workspace-topbar,
-.workspace-panel {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.workspace-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  position: relative;
-  padding: 0 var(--space-2);
-}
-
-.crumbs,
-.concept-list,
-.result-header,
-.lesson-nav-heading,
-.lesson-nav-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.crumbs {
-  min-width: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-}
-
-.crumbs a {
-  color: var(--color-primary);
-}
-
-.crumbs strong {
-  overflow: hidden;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-columns {
-  display: grid;
-  grid-template-columns: minmax(260px, 30%) minmax(360px, 42%) minmax(260px, 28%);
-  gap: var(--space-2);
-  min-height: 0;
-}
-
-.lesson-navigator {
-  display: grid;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  padding: var(--space-1) var(--space-1) var(--space-2);
-}
-
-.lesson-nav-heading {
-  justify-content: space-between;
-}
-
-.lesson-nav-heading h2 {
-  margin: 0;
-  font-size: var(--font-md);
-}
-
-.lesson-nav-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 3px;
-}
-
-.lesson-nav-link {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  padding: 6px;
-}
-
-.lesson-nav-link:hover,
-.lesson-nav-link.router-link-active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.lesson-nav-link span,
-.lesson-nav-link small {
-  font-weight: 850;
-}
-
-.lesson-nav-link strong {
-  overflow: hidden;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lesson-nav-link.router-link-active strong {
-  color: var(--color-primary);
-}
-
-.boss-link {
-  border-color: #f1bf76;
-  background: var(--color-warning-soft);
-}
-
-.workspace-panel {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-3);
-}
-
-.panel-section,
-.editor-section,
-.result-section,
-.practice-strip {
-  display: grid;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-2);
-}
-
-.panel-section:last-child,
-.result-section:last-child {
-  border-bottom: 0;
-}
-
-h1,
-h2,
-p {
-  margin: 0;
-}
-
 h1 {
-  color: var(--color-text);
-  font-size: 19px;
+  margin: 0;
+  font-size: 22px;
   line-height: 1.25;
 }
 
-h2 {
-  color: var(--color-text);
-  font-size: var(--font-md);
-}
-
 p {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.45;
+  margin: 0;
 }
 
-.practice-strip {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+.lesson-facts,
+.lesson-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.result-header {
-  justify-content: space-between;
+.lesson-facts {
+  font-size: var(--font-xs);
+  font-weight: 700;
 }
 
-.center-panel :deep(.result-table) {
-  max-height: 180px;
-}
-
-@media (max-width: 1100px) {
-  .workspace-columns {
-    grid-template-columns: minmax(260px, 34%) minmax(360px, 66%);
-  }
-
-  .right-panel {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .workspace-page {
-    height: auto;
-  }
-
-  .dense-workspace,
-  .workspace-columns {
-    height: auto;
-  }
-
-  .workspace-columns,
-  .right-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .workspace-panel {
-    overflow: visible;
-  }
+.lesson-pager .next {
+  margin-left: auto;
 }
 </style>

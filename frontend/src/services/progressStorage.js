@@ -96,11 +96,16 @@ export function getModuleStatus(module, progress = loadProgress()) {
   return "Not Started";
 }
 
-export function getRoadmapModuleStatus(module, progress = loadProgress()) {
-  const lessonCount = module?.lessons_count || 0;
-  const completedLessons = Object.keys(progress.completedLessons).filter((key) =>
-    key.startsWith(`${module.id}/`),
+export function getCompletedLessonCount(moduleId, progress = loadProgress()) {
+  return Object.keys(progress.completedLessons).filter((key) =>
+    key.startsWith(`${moduleId}/`),
   ).length;
+}
+
+export function getRoadmapModuleStatus(module, progress = loadProgress()) {
+  // Roadmap summaries carry a count; module details carry the lessons themselves.
+  const lessonCount = module?.lessons_count || module?.lessons?.length || 0;
+  const completedLessons = getCompletedLessonCount(module.id, progress);
   const bossCompleted = Boolean(progress.completedBossProblems[module?.id]);
 
   if (lessonCount > 0 && completedLessons >= lessonCount && bossCompleted) {
@@ -182,9 +187,7 @@ function updateProgress(mutator) {
 
 function isRoadmapModuleComplete(module, progress) {
   const lessonCount = module?.lessons_count || 0;
-  const completedLessons = Object.keys(progress.completedLessons).filter((key) =>
-    key.startsWith(`${module?.id}/`),
-  ).length;
+  const completedLessons = getCompletedLessonCount(module?.id, progress);
   const bossCompleted = Boolean(progress.completedBossProblems[module?.id]);
 
   return lessonCount > 0 && completedLessons >= lessonCount && bossCompleted;

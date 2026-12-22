@@ -3,35 +3,34 @@
     class="lesson-row"
     :to="`/roadmap/${lesson.module_id}/lessons/${lesson.id}`"
   >
-    <span class="lesson-index">{{ index + 1 }}</span>
-    <div class="lesson-main">
-      <div class="lesson-title-line">
-        <h3>{{ lesson.title }}</h3>
-        <span class="badge">{{ lesson.estimated_minutes || 10 }} min</span>
-        <span class="badge" :class="{ 'badge-easy': status === 'Completed' }">
-          {{ status }}
-        </span>
-        <span v-if="recommended" class="badge">Suggested next</span>
-      </div>
-      <p>{{ lesson.learning_objective }}</p>
-      <div class="concept-list">
-        <ConceptBadge
-          v-for="concept in lesson.concepts || []"
-          :key="concept"
-          :concept="concept"
-        />
-      </div>
-    </div>
-    <span class="button button-secondary">Start</span>
+    <span
+      class="lesson-index"
+      :class="{ 'is-done': status === 'Completed', 'is-next': recommended }"
+      aria-hidden="true"
+    >
+      <svg v-if="status === 'Completed'" viewBox="0 0 24 24">
+        <path d="M5 12.5 10 17l9-10" />
+      </svg>
+      <template v-else>{{ index + 1 }}</template>
+    </span>
+    <span class="lesson-main">
+      <h3>{{ lesson.title }}</h3>
+      <span class="lesson-objective">{{ lesson.learning_objective }}</span>
+      <span class="lesson-meta">
+        {{ lesson.estimated_minutes || 10 }} min.
+        {{ status === "Completed" ? "Completed." : "" }}
+        <span v-if="recommended" class="badge badge-primary">Suggested next</span>
+      </span>
+    </span>
+    <span class="button" :class="{ 'button-primary': recommended }">{{ action }}</span>
   </RouterLink>
 </template>
 
 <script setup>
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
-import ConceptBadge from "../ui/ConceptBadge.vue";
-
-defineProps({
+const props = defineProps({
   lesson: {
     type: Object,
     required: true,
@@ -49,74 +48,85 @@ defineProps({
     default: false,
   },
 });
+
+const action = computed(() => (props.status === "Completed" ? "Review" : "Start"));
 </script>
 
 <style scoped>
 .lesson-row {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: var(--space-2);
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  gap: var(--space-4);
   align-items: center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  padding: var(--space-2);
+  padding: var(--space-4) 20px;
 }
 
 .lesson-row:hover {
-  border-color: var(--color-primary);
   background: var(--color-surface-muted);
 }
 
 .lesson-index {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: var(--font-xs);
-  font-weight: 850;
+  color: var(--color-text-muted);
+  font-weight: 800;
+}
+
+.lesson-index.is-next {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.lesson-index.is-done {
+  border-color: var(--color-success-border);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
 }
 
 .lesson-main {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
-.lesson-title-line,
-.concept-list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-h3,
-p {
-  margin: 0;
-}
-
 h3 {
-  color: var(--color-text);
-  font-size: var(--font-sm);
-  line-height: 1.25;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
 }
 
-p {
-  overflow: hidden;
+.lesson-objective {
+  color: var(--color-text-muted);
+}
+
+.lesson-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--color-text-muted);
   font-size: var(--font-xs);
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 600;
 }
 
-@media (max-width: 680px) {
+@media (max-width: 560px) {
   .lesson-row {
-    grid-template-columns: 26px minmax(0, 1fr);
+    grid-template-columns: 36px minmax(0, 1fr);
   }
 
   .lesson-row .button {

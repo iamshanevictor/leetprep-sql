@@ -1,12 +1,12 @@
 <template>
-  <section class="compact-panel">
-    <header class="compact-header">
-      <h2>Guided example</h2>
-    </header>
-    <p>{{ guidedExample.prompt }}</p>
-    <pre><code>{{ formattedSolution }}</code></pre>
-    <p>{{ guidedExample.explanation }}</p>
-  </section>
+  <details class="guided-example">
+    <summary>Guided example</summary>
+    <div>
+      <p>{{ guidedExample.prompt }}</p>
+      <pre class="code-block"><code>{{ formattedSolution }}</code></pre>
+      <p class="muted">{{ guidedExample.explanation }}</p>
+    </div>
+  </details>
 </template>
 
 <script setup>
@@ -27,41 +27,38 @@ const formattedSolution = computed(() =>
 </script>
 
 <style scoped>
-.compact-panel {
-  display: grid;
-  gap: var(--space-2);
-}
-
-h2,
-p {
-  margin: 0;
-}
-
-h2 {
-  color: var(--color-text);
-  font-size: var(--font-md);
-}
-
-p {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.45;
-}
-
-pre {
-  overflow-x: hidden;
-  border: 1px solid var(--color-code-border);
+.guided-example {
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-code-bg);
-  color: var(--color-code-text);
-  margin: 0;
-  padding: var(--space-2);
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
-code {
-  font-size: var(--font-xs);
-  line-height: 1.45;
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--target-size);
+  background: var(--color-surface-muted);
+  cursor: pointer;
+  font-weight: 700;
+  padding: 0 14px;
+}
+
+summary::after {
+  color: var(--color-primary);
+  content: "Show";
+}
+
+details[open] summary::after {
+  content: "Hide";
+}
+
+div {
+  display: grid;
+  gap: var(--space-3);
+  padding: 14px;
+}
+
+p {
+  margin: 0;
 }
 </style>

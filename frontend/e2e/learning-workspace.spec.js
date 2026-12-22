@@ -244,7 +244,131 @@ test("lesson workspace shows tutorial, editor, and schema", async ({ page }) => 
     page.getByRole("heading", { name: "Calculate Average Salary by Department" }).first(),
   ).toBeVisible();
   await expect(page.getByLabel("SQL query editor")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Schema" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Schema & data" }).click();
+  await expect(page.getByRole("heading", { name: "employees" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Alice" })).toBeVisible();
+});
+
+test.describe("workspace", () => {
+  const lessonPath =
+    "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
+
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/lessons/lesson_01_group_by_avg/run", async (route) => {
+      await route.fulfill({ json: { result: { columns: ["answer"], rows: [[42]] } } });
+    });
+    await page.route("**/lessons/lesson_01_group_by_avg/submit", async (route) => {
+      const result = { columns: ["answer"], rows: [[42]] };
+      await route.fulfill({
+        json: {
+          is_correct: true,
+          feedback: "All rows match.",
+          user_result: result,
+          expected_result: result,
+        },
+      });
+    });
+    await page.goto(lessonPath);
+  });
+
+  test("a run is not reported as correct, a correct submit is", async ({ page }) => {
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.type("SELECT 42 AS answer;");
+    await page.getByRole("button", { name: "Run query" }).click();
+
+    await expect(page.getByText("1 row returned.")).toBeVisible();
+    await expect(page.getByText("Lesson complete")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Submit answer" }).click();
+
+    await expect(page.getByText("Lesson complete")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Continue to next lesson" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Lesson 1: .*, completed/ }),
+    ).toBeVisible();
+  });
+
+  test("Reset clears the editor and the results, and can be undone", async ({ page }) => {
+    const editor = page.getByLabel("SQL query editor");
+    await editor.click();
+    await page.keyboard.type("SELECT 42 AS answer;");
+    await page.getByRole("button", { name: "Run query" }).click();
+    await page.getByRole("button", { name: "Reset" }).click();
+
+    await expect(page.getByText("No results yet")).toBeVisible();
+    await expect(editor).not.toContainText("SELECT 42");
+
+    await editor.click();
+    await page.keyboard.press("Control+z");
+    await expect(editor).toContainText("SELECT 42 AS answer;");
+  });
+
+  test("hints are revealed one at a time", async ({ page }) => {
+    await page.route("**/api/**/lessons/lesson_02_join_departments", async (route) => {
+      await route.fulfill({
+        json: {
+          lesson: {
+            ...lessonOne,
+            id: "lesson_02_join_departments",
+            hints: ["First hint.", "Second hint."],
+          },
+        },
+      });
+    });
+    await page.goto(lessonPath.replace("lesson_01_group_by_avg", "lesson_02_join_departments"));
+    await page.getByRole("tab", { name: "Hints" }).click();
+
+    await expect(page.getByText("First hint.")).toBeVisible();
+    await expect(page.getByText("Second hint.")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Show next hint" }).click();
+    await expect(page.getByText("Second hint.")).toBeVisible();
+  });
+
+  test("phones show one part of the workspace at a time", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByLabel("SQL query editor")).toBeHidden();
+
+    await page.getByRole("tab", { name: "Code" }).click();
+    await page.getByRole("button", { name: "SELECT", exact: true }).click();
+    await expect(page.getByLabel("SQL query editor")).toContainText("SELECT");
+
+    await page.getByRole("button", { name: "Run query" }).click();
+    await expect(page.getByRole("cell", { name: "42", exact: true })).toBeVisible();
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+test("dashboard moves on to the next lesson once one is complete", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem(
+      "leetprep-sql-progress-v1",
+      JSON.stringify({
+        completedLessons: {
+          "module_01_salary_comparison/lesson_01_group_by_avg": "2026-01-01",
+        },
+        lastVisited: {
+          type: "lesson",
+          moduleId: "module_01_salary_comparison",
+          lessonId: "lesson_01_group_by_avg",
+        },
+      }),
+    );
+  });
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", { name: "Join Employees to Departments" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Continue lesson" }).click();
+  await expect(page).toHaveURL(/lesson_02_join_departments$/);
 });
 
 test.describe("SQL editor", () => {

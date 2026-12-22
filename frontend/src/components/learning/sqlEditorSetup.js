@@ -9,7 +9,12 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { PostgreSQL, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec } from "@codemirror/state";
-import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
+import {
+  EditorView,
+  keymap,
+  lineNumbers,
+  placeholder as placeholderText,
+} from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 const readOnly = new Compartment();
@@ -24,15 +29,21 @@ const theme = EditorView.theme({
     height: "100%",
     color: "var(--color-code-text)",
     backgroundColor: "var(--color-code-bg)",
-    fontSize: "13px",
+    fontSize: "14px",
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: '"Cascadia Code", "Fira Code", Consolas, monospace',
-    lineHeight: "1.5",
+    lineHeight: "1.7",
   },
-  ".cm-content": { padding: "8px 0", caretColor: "var(--color-code-text)" },
-  ".cm-line": { padding: "0 8px" },
+  ".cm-content": { padding: "10px 0", caretColor: "var(--color-code-text)" },
+  ".cm-line": { padding: "0 12px" },
+  ".cm-gutters": {
+    backgroundColor: "var(--color-surface-muted)",
+    color: "var(--color-text-muted)",
+    borderRight: "1px solid var(--color-border)",
+  },
+  ".cm-lineNumbers .cm-gutterElement": { minWidth: "34px", padding: "0 8px 0 6px" },
   ".cm-cursor": { borderLeftColor: "var(--color-code-text)" },
   ".cm-placeholder": { color: "var(--color-code-placeholder)" },
   ".cm-tooltip": {
@@ -96,6 +107,7 @@ export function createSqlEditor({
     extensions: [
       runKey,
       completionKeys,
+      lineNumbers(),
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       sql({

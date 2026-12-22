@@ -16,6 +16,7 @@ import {
   saveDraftQuery,
   setLastVisited,
 } from "../services/progressStorage";
+import { describeRun } from "../utils/describeRun";
 
 export function useLessonWorkspace() {
   const route = useRoute();
@@ -118,8 +119,8 @@ export function useLessonWorkspace() {
       );
       userResult.value = data.result;
       feedback.value = {
-        status: "success",
-        message: "Query ran successfully. Review your output, then submit when ready.",
+        status: "ran",
+        message: describeRun(data.result),
       };
     } catch (error) {
       feedback.value = {
@@ -165,7 +166,16 @@ export function useLessonWorkspace() {
     }
   }
 
+  // Ctrl+Z in the editor brings the cleared query back.
+  function resetWorkspace() {
+    query.value = "";
+    userResult.value = null;
+    expectedResult.value = null;
+    feedback.value = { status: "neutral", message: "" };
+  }
+
   return {
+    resetWorkspace,
     route,
     lesson,
     moduleData,

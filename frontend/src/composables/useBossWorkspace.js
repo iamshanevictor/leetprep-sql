@@ -17,6 +17,7 @@ import {
   setLastVisited,
   subscribeProgress,
 } from "../services/progressStorage";
+import { describeRun } from "../utils/describeRun";
 
 export function useBossWorkspace() {
   const route = useRoute();
@@ -101,8 +102,8 @@ export function useBossWorkspace() {
       const data = await runBossQuery(route.params.moduleId, query.value);
       userResult.value = data.result;
       feedback.value = {
-        status: "success",
-        message: "Query ran successfully. Review your output before submitting.",
+        status: "ran",
+        message: describeRun(data.result),
       };
     } catch (error) {
       feedback.value = {
@@ -143,7 +144,16 @@ export function useBossWorkspace() {
     }
   }
 
+  // Ctrl+Z in the editor brings the cleared query back.
+  function resetWorkspace() {
+    query.value = "";
+    userResult.value = null;
+    expectedResult.value = null;
+    feedback.value = { status: "neutral", message: "" };
+  }
+
   return {
+    resetWorkspace,
     route,
     bossProblem,
     moduleData,
