@@ -1,89 +1,93 @@
 <template>
   <section class="page dashboard-page">
-    <PageHeader
-      title="LeetPrep-SQL"
-      subtitle="A focused SQL practice workspace for preparing for LeetCode-style database problems."
+    <ErrorState
+      v-if="errorMessage"
+      title="Dashboard data is partial"
+      :message="errorMessage"
     />
 
-    <div class="dashboard-overview">
-      <section class="about-panel">
-        <p class="eyebrow-line">About the app</p>
-        <h2>Practice the SQL thinking patterns behind interview problems.</h2>
-        <p>
-          LeetPrep-SQL is built for learners who already understand SQL syntax and
-          want a structured path toward harder LeetCode database questions. The
-          lessons focus on pattern recognition, query organization, joins,
-          aggregations, window functions, CTEs, and result-checking discipline.
-        </p>
-        <p>
-          This is not a beginner-first SQL course yet. You should already be
-          comfortable writing basic <code>SELECT</code>, <code>WHERE</code>,
-          <code>JOIN</code>, and <code>GROUP BY</code> queries before attempting
-          the modules here.
-        </p>
-        <div class="about-points" aria-label="App positioning">
-          <div>
-            <strong>Built for</strong>
-            <span>Intermediate SQL practice and LeetCode preparation.</span>
-          </div>
-          <div>
-            <strong>Focus</strong>
-            <span>Joins, grouping, CTEs, windows, ranking, and query patterns.</span>
-          </div>
-          <div>
-            <strong>Not yet</strong>
-            <span>A beginner syntax course, though beginner modules are planned.</span>
-          </div>
-        </div>
-        <div class="notice-row">
-          <strong>In development:</strong>
-          <span>
-            beginner-friendly zero-to-hero modules for SQL syntax, fundamentals,
-            and guided basics are planned for a future version.
-          </span>
+    <section class="continue-card" aria-label="Continue learning">
+      <div class="continue-main">
+        <p class="page-eyebrow">{{ eyebrow }}</p>
+        <h1>{{ heading }}</h1>
+        <p class="continue-meta">{{ meta }}</p>
+        <div v-if="currentModule" class="continue-progress">
+          <ProgressBar
+            :value="currentCompleted"
+            :max="currentLessonTotal"
+            label="Lessons completed in this module"
+          />
+          <span>{{ currentCompleted }} of {{ currentLessonTotal }}</span>
         </div>
         <div class="actions">
-          <RouterLink class="button button-primary" :to="continueTo" :aria-label="continueAriaLabel">
+          <RouterLink class="button button-primary" :to="continueTo">
             {{ continueLabel }}
           </RouterLink>
-          <RouterLink class="button button-secondary" to="/roadmap">
-            Roadmap
-          </RouterLink>
-          <RouterLink class="button button-secondary" to="/problems">
-            Problems
+          <RouterLink v-if="currentModule" class="button" :to="`/roadmap/${currentModule.id}`">
+            View module
           </RouterLink>
         </div>
+      </div>
+
+      <div v-if="task" class="continue-task">
+        <h2>Your next practice task</h2>
+        <p>{{ task.prompt }}</p>
+        <pre v-if="task.syntax" class="code-block"><code>{{ task.syntax }}</code></pre>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Your progress">
+      <div v-for="stat in stats" :key="stat.label" class="card stat">
+        <p>{{ stat.label }}</p>
+        <strong>{{ stat.value }} <span>of {{ stat.total }}</span></strong>
+      </div>
+      <div class="card stat">
+        <p>Saved in</p>
+        <strong class="stat-text">This browser only</strong>
+      </div>
+    </section>
+
+    <div class="split">
+      <section class="split-main roadmap-preview">
+        <header>
+          <h2 class="card-title">Your roadmap</h2>
+          <RouterLink to="/roadmap">
+            {{ modules.length ? `See all ${modules.length} modules` : "Open roadmap" }}
+          </RouterLink>
+        </header>
+        <RouterLink
+          v-for="module in previewModules"
+          :key="module.id"
+          class="preview-row"
+          :class="{ 'is-current': module.id === currentModule?.id }"
+          :to="`/roadmap/${module.id}`"
+        >
+          <span class="preview-number">{{ String(module.order).padStart(2, "0") }}</span>
+          <span class="preview-text">
+            <strong>{{ module.title }}</strong>
+            <span>{{ (module.concepts || []).slice(0, 4).join(", ") }}</span>
+          </span>
+          <span v-if="statusOf(module) === 'Completed'" class="badge badge-easy">Completed</span>
+          <span v-else-if="statusOf(module) === 'In Progress'" class="badge badge-medium">
+            In progress
+          </span>
+          <span v-else-if="module.id === currentModule?.id" class="badge badge-primary">
+            Suggested next
+          </span>
+        </RouterLink>
       </section>
 
-      <div class="dashboard-side">
-        <aside class="progress-panel" aria-label="Local progress summary">
-          <div class="progress-heading">
-            <div>
-              <p class="eyebrow-line">Your status</p>
-              <h2>Local progress</h2>
-            </div>
-            <span class="badge">browser only</span>
-          </div>
-          <p class="progress-note">{{ continueDescription }}</p>
-          <div class="stat-strip compact">
-            <StatCard label="Lessons" :value="lessonProgressLabel" helper="completed" />
-            <StatCard label="Modules" :value="moduleProgressLabel" helper="completed" />
-            <StatCard label="Streak" :value="`${progressSummary.currentStreak}d`" helper="current" />
-            <StatCard label="Problems" :value="problemCount" helper="available" />
-          </div>
-        </aside>
-
-        <section class="learning-notes">
-          <p class="eyebrow-line">Workflow</p>
-          <h2>How to use this workspace</h2>
+      <aside class="split-side">
+        <section class="card how-it-works">
+          <h2 class="card-title">How each lesson works</h2>
           <ol>
             <li>
               <strong>Study the pattern</strong>
               <span>Read the explanation before writing SQL.</span>
             </li>
             <li>
-              <strong>Run before submit</strong>
-              <span>Inspect your output, then submit when it matches the prompt.</span>
+              <strong>Run, then submit</strong>
+              <span>Check your output against the task.</span>
             </li>
             <li>
               <strong>Finish in order</strong>
@@ -91,88 +95,243 @@
             </li>
           </ol>
         </section>
-      </div>
-    </div>
-
-    <div class="dashboard-layout">
-      <section class="module-panel">
-        <div class="card-header">
-          <h2 class="card-title">What you will practice</h2>
-          <p class="card-description">
-            Modules are ordered to build toward advanced SQL problem patterns.
+        <section class="before-start">
+          <h2>Before you start</h2>
+          <p>
+            You should already write basic <code>SELECT</code>, <code>WHERE</code>,
+            <code>JOIN</code> and <code>GROUP BY</code> queries. Beginner modules
+            are planned.
           </p>
-        </div>
-        <div v-if="modules.length" class="module-list">
-          <RouterLink
-            v-for="module in modules"
-            :key="module.id"
-            class="module-link"
-            :to="`/roadmap/${module.id}`"
-          >
-            <span>{{ String(module.order).padStart(2, "0") }}</span>
-            <strong>{{ module.title }}</strong>
-            <small>{{ module.lessons_count || 0 }} lessons</small>
-          </RouterLink>
-        </div>
-        <p v-else class="muted compact-note">Roadmap modules are not loaded yet.</p>
-      </section>
-
-      <ErrorState v-if="errorMessage" title="Dashboard data is partial" :message="errorMessage" />
+        </section>
+      </aside>
     </div>
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-import { fetchProblems } from "../api/problems";
-import { fetchRoadmap } from "../api/roadmap";
-import PageHeader from "../components/layout/PageHeader.vue";
-import ErrorState from "../components/ui/ErrorState.vue";
-import StatCard from "../components/ui/StatCard.vue";
 import {
+  fetchBossProblem,
+  fetchLesson,
+  fetchModule,
+  fetchRoadmap,
+} from "../api/roadmap";
+import ErrorState from "../components/ui/ErrorState.vue";
+import ProgressBar from "../components/ui/ProgressBar.vue";
+import {
+  getCompletedLessonCount,
   getProgressSummary,
+  getRoadmapModuleStatus,
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
+import { pickContinueModule, pickNextStep } from "../utils/learningPath";
+import { formatSqlForDisplay } from "../utils/sqlFormatter";
+
+const PREVIEW_SIZE = 4;
+const FIRST_LESSON_PATH =
+  "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
 
 const roadmap = ref(null);
-const problems = ref([]);
+const moduleDetail = ref(null);
+const task = ref(null);
 const errorMessage = ref("");
 const progress = ref(loadProgress());
 let unsubscribeProgress = null;
 
 const modules = computed(() => roadmap.value?.modules || []);
-const moduleCount = computed(() => modules.value.length);
 const lessonCount = computed(() =>
   modules.value.reduce((total, module) => total + (module.lessons_count || 0), 0),
 );
-const problemCount = computed(() => problems.value.length);
-const progressSummary = computed(() => getProgressSummary(modules.value, progress.value));
-const lessonProgressLabel = computed(
-  () => `${progressSummary.value.completedLessons}/${lessonCount.value}`,
+const summary = computed(() => getProgressSummary(modules.value, progress.value));
+const stats = computed(() => [
+  {
+    label: "Lessons completed",
+    value: summary.value.completedLessons,
+    total: lessonCount.value,
+  },
+  {
+    label: "Modules completed",
+    value: summary.value.completedModules,
+    total: modules.value.length,
+  },
+  {
+    label: "Boss challenges solved",
+    value: summary.value.completedBossProblems,
+    total: modules.value.length,
+  },
+]);
+
+const currentModule = computed(() => pickContinueModule(modules.value, progress.value));
+const currentLessonTotal = computed(() => currentModule.value?.lessons_count || 0);
+const currentCompleted = computed(() =>
+  currentModule.value
+    ? getCompletedLessonCount(currentModule.value.id, progress.value)
+    : 0,
 );
-const moduleProgressLabel = computed(
-  () => `${progressSummary.value.completedModules}/${moduleCount.value}`,
-);
-const continueTo = computed(() => {
-  return getContinuePath(progressSummary.value.lastVisited);
+const nextStep = computed(() => {
+  const detail = moduleDetail.value;
+
+  return detail && detail.id === currentModule.value?.id
+    ? pickNextStep(detail, progress.value)
+    : null;
 });
-const continueLabel = computed(() =>
-  progressSummary.value.lastVisited ? "Continue Learning" : "Start Module 1",
+const allDone = computed(() => modules.value.length > 0 && !currentModule.value);
+const hasStarted = computed(
+  () => Boolean(progress.value.lastVisited) || summary.value.completedLessons > 0,
 );
-const continueAriaLabel = computed(() =>
-  progressSummary.value.lastVisited
-    ? `Continue learning: ${progressSummary.value.lastVisited.title || "last opened lesson"}`
-    : "Start Module 1 Lesson 1",
-);
-const continueDescription = computed(() => {
-  const lastVisited = progressSummary.value.lastVisited;
-  if (lastVisited?.title) {
-    return `Last opened: ${lastVisited.title}`;
+
+const eyebrow = computed(() => {
+  if (allDone.value) {
+    return "Roadmap complete";
   }
 
-  return "Start with Module 1: aggregation, joins, CASE WHEN, and CTEs.";
+  return hasStarted.value ? "Pick up where you left off" : "Start here";
+});
+const heading = computed(() => {
+  if (allDone.value) {
+    return "You finished every module";
+  }
+
+  if (nextStep.value?.type === "lesson") {
+    return nextStep.value.lesson.title;
+  }
+
+  if (nextStep.value?.type === "boss") {
+    return moduleDetail.value.boss_problem.title;
+  }
+
+  return currentModule.value?.title || "Practice SQL interview patterns";
+});
+const meta = computed(() => {
+  if (allDone.value) {
+    return "Open any module to review it.";
+  }
+
+  const module = currentModule.value;
+
+  if (!module) {
+    return "A guided path through joins, grouping, CTEs and window functions.";
+  }
+
+  const place = `Module ${module.order}, ${module.title}.`;
+  const step = nextStep.value;
+
+  if (step?.type === "boss") {
+    return `${place} Boss challenge.`;
+  }
+
+  if (step?.type !== "lesson") {
+    return place;
+  }
+
+  const position =
+    moduleDetail.value.lessons.findIndex((lesson) => lesson.id === step.lesson.id) + 1;
+
+  return `${place} Lesson ${position} of ${moduleDetail.value.lessons.length}, about ${
+    step.lesson.estimated_minutes || 10
+  } minutes.`;
+});
+const continueTo = computed(() => {
+  if (allDone.value) {
+    return "/roadmap";
+  }
+
+  if (!currentModule.value) {
+    return FIRST_LESSON_PATH;
+  }
+
+  const base = `/roadmap/${currentModule.value.id}`;
+
+  if (nextStep.value?.type === "lesson") {
+    return `${base}/lessons/${nextStep.value.lesson.id}`;
+  }
+
+  return nextStep.value?.type === "boss" ? `${base}/boss` : base;
+});
+const continueLabel = computed(() => {
+  if (allDone.value) {
+    return "Open roadmap";
+  }
+
+  if (nextStep.value?.type === "boss") {
+    return "Open boss challenge";
+  }
+
+  return hasStarted.value ? "Continue lesson" : "Start lesson";
+});
+
+// A few modules, starting at the current one.
+const previewModules = computed(() => {
+  const current = modules.value.findIndex(
+    (module) => module.id === currentModule.value?.id,
+  );
+  const start = Math.max(
+    0,
+    Math.min(current, modules.value.length - PREVIEW_SIZE),
+  );
+
+  return modules.value.slice(start, start + PREVIEW_SIZE);
+});
+
+function statusOf(module) {
+  return getRoadmapModuleStatus(module, progress.value);
+}
+
+watch(
+  () => currentModule.value?.id,
+  async (moduleId) => {
+    if (!moduleId) {
+      return;
+    }
+
+    try {
+      const data = await fetchModule(moduleId);
+      moduleDetail.value = data.module;
+    } catch {
+      moduleDetail.value = null;
+    }
+  },
+);
+
+// Identifies the suggested step, so the task preview reloads only when it changes.
+const stepKey = computed(() =>
+  nextStep.value
+    ? `${currentModule.value.id}/${nextStep.value.lesson?.id || "boss"}`
+    : "",
+);
+
+// The task preview is a nicety, so a failed fetch just hides it.
+watch(stepKey, async (key) => {
+  task.value = null;
+  const step = nextStep.value;
+  const moduleId = currentModule.value?.id;
+
+  if (!step) {
+    return;
+  }
+
+  try {
+    let preview;
+
+    if (step.type === "lesson") {
+      const { lesson } = await fetchLesson(moduleId, step.lesson.id);
+      preview = {
+        prompt: lesson.practice?.prompt,
+        syntax: formatSqlForDisplay(lesson.tutorial?.syntax),
+      };
+    } else {
+      const { boss_problem: boss } = await fetchBossProblem(moduleId);
+      preview = { prompt: boss.prompt };
+    }
+
+    if (key === stepKey.value && preview.prompt) {
+      task.value = preview;
+    }
+  } catch {
+    task.value = null;
+  }
 });
 
 onMounted(async () => {
@@ -181,12 +340,7 @@ onMounted(async () => {
   });
 
   try {
-    const [roadmapData, problemData] = await Promise.all([
-      fetchRoadmap(),
-      fetchProblems(),
-    ]);
-    roadmap.value = roadmapData;
-    problems.value = problemData.problems || [];
+    roadmap.value = await fetchRoadmap();
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -195,266 +349,244 @@ onMounted(async () => {
 onUnmounted(() => {
   unsubscribeProgress?.();
 });
-
-function getContinuePath(lastVisited) {
-  if (lastVisited?.type === "lesson" && lastVisited.moduleId && lastVisited.lessonId) {
-    return `/roadmap/${lastVisited.moduleId}/lessons/${lastVisited.lessonId}`;
-  }
-
-  if (lastVisited?.type === "boss" && lastVisited.moduleId) {
-    return `/roadmap/${lastVisited.moduleId}/boss`;
-  }
-
-  if (isValidLearningPath(lastVisited?.path)) {
-    return lastVisited.path;
-  }
-
-  return "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
-}
-
-function isValidLearningPath(path) {
-  return typeof path === "string" && /^\/roadmap\/[^/]+(\/lessons\/[^/]+|\/boss)?$/.test(path);
-}
 </script>
 
 <style scoped>
-.dashboard-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.7fr);
-  gap: var(--space-4);
-  align-items: stretch;
-}
-
-.about-panel {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  max-width: 920px;
-  padding: var(--space-1) 0;
-}
-
-.about-panel h2,
-.progress-heading h2,
-.learning-notes h2 {
+h1,
+h2,
+p {
   margin: 0;
-  color: var(--color-text);
-  font-size: 18px;
-  line-height: 1.25;
 }
 
-.about-panel h2 {
-  max-width: 780px;
-  font-size: 26px;
-  letter-spacing: 0;
-}
-
-.about-panel p,
-.progress-note,
-.learning-notes span {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.55;
-}
-
-.about-panel > p {
-  max-width: 860px;
-  font-size: 14px;
-}
-
-.eyebrow-line {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: var(--font-xs);
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
-.about-points {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.about-points div {
-  display: grid;
-  gap: var(--space-1);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-2);
-}
-
-.about-points strong,
-.learning-notes strong {
-  color: var(--color-text);
-  font-size: var(--font-sm);
-}
-
-.about-points span {
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  line-height: 1.45;
-}
-
-.notice-row {
+.continue-card {
   display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  border-left: 3px solid var(--color-warning);
-  background: var(--color-warning-soft);
-  color: var(--color-text);
-  font-size: var(--font-sm);
-  line-height: 1.45;
-  padding: var(--space-2) var(--space-3);
-}
-
-.notice-row strong {
-  flex: 0 0 auto;
-  color: var(--color-warning);
-}
-
-.about-panel code {
-  color: var(--color-text);
-  font-size: var(--font-xs);
-  font-weight: 750;
-}
-
-.dashboard-side {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.progress-panel {
-  display: grid;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  padding: var(--space-3);
 }
 
-.progress-heading {
+.continue-main,
+.continue-task {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 32px;
+}
+
+.continue-main {
+  flex: 1 1 440px;
+  gap: 14px;
+}
+
+.continue-main h1 {
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.continue-meta {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.continue-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 420px;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.continue-main .actions {
+  padding-top: 6px;
+}
+
+.continue-task {
+  flex: 1 1 360px;
+  justify-content: center;
+  gap: var(--space-3);
+  border-left: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.continue-task h2 {
+  font-size: var(--font-sm);
+}
+
+.continue-task p {
+  color: var(--color-text-muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4);
+}
+
+.stat {
+  padding: var(--space-4) 20px;
+}
+
+.stat p,
+.stat span {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.stat strong {
+  font-size: 26px;
+}
+
+.stat .stat-text {
+  font-size: 18px;
+  line-height: 39px;
+}
+
+.roadmap-preview {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.roadmap-preview header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  align-items: flex-start;
+  padding: var(--space-3) 20px;
 }
 
-.stat-strip {
-  display: grid;
-  gap: var(--space-2);
+.roadmap-preview header .card-title {
+  font-size: 18px;
 }
 
-.stat-strip.compact {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.dashboard-layout {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.module-panel {
-  align-content: start;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.module-list {
-  display: grid;
-}
-
-.module-link {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
-  gap: var(--space-2);
+.roadmap-preview header a {
+  display: inline-flex;
   align-items: center;
-  border-top: 1px solid var(--color-border);
-  padding: 7px 0;
-}
-
-.module-link:first-child {
-  border-top: 0;
-}
-
-.module-link span {
+  min-height: 32px;
   color: var(--color-primary);
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: var(--font-xs);
-  font-weight: 850;
+  font-weight: 700;
 }
 
-.module-link strong {
-  overflow: hidden;
-  color: var(--color-text);
-  font-size: var(--font-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.preview-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  padding: 14px 20px;
 }
 
-.module-link small,
-.compact-note {
+.preview-row:hover,
+.preview-row.is-current {
+  background: var(--color-surface-muted);
+}
+
+.preview-number {
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-family: var(--font-mono);
+  font-weight: 600;
 }
 
-.learning-notes {
-  display: grid;
-  gap: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  padding: var(--space-3);
+.preview-row.is-current .preview-number {
+  color: var(--color-primary);
 }
 
-.learning-notes ol {
+.preview-text {
   display: grid;
-  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.preview-text span {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.how-it-works {
+  display: grid;
+  gap: 14px;
+}
+
+.how-it-works ol {
+  display: grid;
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: workflow-step;
+  counter-reset: step;
 }
 
-.learning-notes li {
+.how-it-works li {
   position: relative;
   display: grid;
-  gap: 2px;
-  padding-left: 28px;
-  counter-increment: workflow-step;
+  padding-left: 36px;
+  counter-increment: step;
 }
 
-.learning-notes li::before {
+.how-it-works li::before {
   position: absolute;
-  top: 1px;
+  top: 0;
   left: 0;
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--color-border-strong);
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
+  background: var(--color-primary-soft);
   color: var(--color-primary);
-  content: counter(workflow-step);
-  font-size: 11px;
-  font-weight: 850;
+  content: counter(step);
+  font-size: var(--font-xs);
+  font-weight: 800;
 }
 
-@media (max-width: 820px) {
-  .dashboard-overview,
-  .dashboard-layout {
-    grid-template-columns: 1fr;
+.how-it-works li span {
+  color: var(--color-text-muted);
+}
+
+.before-start {
+  display: grid;
+  gap: var(--space-1);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  padding: var(--space-4) 20px;
+}
+
+.before-start h2 {
+  color: var(--color-warning-text);
+  font-size: var(--font-base);
+}
+
+@media (max-width: 680px) {
+  .continue-main,
+  .continue-task {
+    flex-basis: 100%;
+    padding: 20px;
   }
 
-  .notice-row {
-    display: grid;
-  }
-
-  .about-panel h2 {
+  .continue-main h1 {
     font-size: 22px;
   }
 
-  .about-points {
-    grid-template-columns: 1fr;
+  .continue-main .button {
+    flex: 1 1 100%;
+  }
+
+  .continue-task {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
   }
 }
 </style>

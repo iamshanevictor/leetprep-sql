@@ -1,5 +1,11 @@
 <template>
   <section class="workspace-page">
+    <WorkspaceHeader
+      :module-id="route.params.moduleId || ''"
+      :module-data="moduleData"
+      current="boss"
+    />
+
     <LoadingState v-if="isLoading" class="workspace-state" message="Loading boss problem..." />
     <ErrorState
       v-else-if="errorMessage"
@@ -8,182 +14,88 @@
       :message="errorMessage"
     />
 
-    <div v-else class="dense-workspace">
-      <header class="workspace-topbar">
-        <div class="crumbs">
-          <RouterLink :to="`/roadmap/${route.params.moduleId}`">Module</RouterLink>
-          <span>/</span>
-          <strong>{{ bossProblem.title }}</strong>
-        </div>
-        <div class="topbar-actions">
-          <span class="badge badge-medium">Boss Problem</span>
-          <RouterLink class="button button-secondary" to="/roadmap">Roadmap</RouterLink>
-        </div>
-      </header>
+    <WorkspaceShell
+      v-else
+      :key="route.params.moduleId"
+      v-model:query="query"
+      material-label="Challenge"
+      task-label="Boss challenge"
+      success-label="Challenge solved"
+      :prompt="bossProblem.prompt"
+      placeholder="WITH ... AS (...)&#10;SELECT ...;"
+      :schema="bossProblem.schema"
+      :seed-data="bossProblem.seed_data"
+      :hints="bossProblem.hints"
+      :sample-result="bossProblem.expected_result"
+      :user-result="userResult"
+      :expected-result="expectedResult"
+      :feedback="feedback"
+      :is-running="isRunning"
+      :is-submitting="isSubmitting"
+      @run="runQuery"
+      @submit="submitQuery"
+      @reset="resetWorkspace"
+    >
+      <template #material>
+        <span class="badge badge-medium">Final challenge</span>
+        <h1>{{ bossProblem.title }}</h1>
 
-      <section v-if="moduleData" class="lesson-navigator">
-        <div class="lesson-nav-heading">
-          <div>
-            <p class="page-eyebrow">Current module</p>
-            <h2>{{ moduleData.title }}</h2>
+        <div v-if="nextIncompleteLesson" class="suggestion">
+          <p>We suggest finishing the lessons first.</p>
+          <RouterLink
+            class="button"
+            :to="`/roadmap/${route.params.moduleId}/lessons/${nextIncompleteLesson.id}`"
+          >
+            Go to the next lesson
+          </RouterLink>
+        </div>
+
+        <section v-if="bossProblem.concepts?.length">
+          <h2>Required concepts</h2>
+          <div class="chip-list">
+            <ConceptBadge
+              v-for="concept in bossProblem.concepts"
+              :key="concept"
+              :concept="concept"
+            />
           </div>
-        </div>
-        <div class="lesson-nav-list">
-          <RouterLink
-            v-for="(moduleLesson, index) in moduleData.lessons"
-            :key="moduleLesson.id"
-            class="lesson-nav-link"
-            :to="`/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`"
-          >
-            <span>{{ index + 1 }}</span>
-            <strong>{{ moduleLesson.title }}</strong>
-            <small v-if="getLessonStatus(moduleData.id, moduleLesson.id, progress) === 'Completed'">
-              Done
-            </small>
-          </RouterLink>
-          <RouterLink
-            v-if="moduleData.boss_problem"
-            class="lesson-nav-link boss-link"
-            :to="`/roadmap/${route.params.moduleId}/boss`"
-          >
-            <span>B</span>
-            <strong>{{ moduleData.boss_problem.title }}</strong>
-            <small>Boss</small>
-          </RouterLink>
-        </div>
-      </section>
+        </section>
 
-      <div class="workspace-columns">
-        <aside class="workspace-panel left-panel">
-          <section class="boss-prompt">
-            <span class="badge badge-medium">Final challenge</span>
-            <h1>{{ bossProblem.title }}</h1>
-            <p>{{ bossProblem.prompt }}</p>
-          </section>
+        <section v-if="prerequisites.length">
+          <h2>Prerequisites</h2>
+          <ul>
+            <li v-for="prerequisite in prerequisites" :key="prerequisite">
+              {{ prerequisite }}
+            </li>
+          </ul>
+        </section>
 
-          <section v-if="nextIncompleteLesson" class="panel-section">
-            <p>We suggest finishing the lessons first.</p>
-            <RouterLink
-              class="button button-secondary"
-              :to="`/roadmap/${route.params.moduleId}/lessons/${nextIncompleteLesson.id}`"
-            >
-              Go to the next lesson
-            </RouterLink>
-          </section>
+        <section v-if="bossProblem.common_mistakes?.length">
+          <h2>Common mistakes</h2>
+          <ul>
+            <li v-for="mistake in bossProblem.common_mistakes" :key="mistake">
+              {{ mistake }}
+            </li>
+          </ul>
+        </section>
+      </template>
 
-          <section class="panel-section">
-            <h2>Required concepts</h2>
-            <div class="concept-list">
-              <ConceptBadge
-                v-for="concept in bossProblem.concepts"
-                :key="concept"
-                :concept="concept"
-              />
-            </div>
-          </section>
-
-          <section class="panel-section">
-            <h2>Prerequisites</h2>
-            <ul class="compact-list">
-              <li v-for="lessonId in bossProblem.prerequisites" :key="lessonId">
-                {{ lessonId }}
-              </li>
-            </ul>
-          </section>
-        </aside>
-
-        <main class="workspace-panel center-panel">
-          <section class="editor-section">
-            <SqlEditor
-              v-model="query"
-              :schema="bossProblem.schema"
-              :disabled="isRunning || isSubmitting"
-              placeholder="WITH ... AS (...)&#10;SELECT ...;"
-              @run="runQuery"
-            />
-            <div class="actions">
-              <button
-                class="button button-secondary"
-                type="button"
-                :disabled="isRunning || isSubmitting"
-                @click="runQuery"
-              >
-                {{ isRunning ? "Running..." : "Run Query" }}
-              </button>
-              <button
-                class="button button-primary"
-                type="button"
-                :disabled="isRunning || isSubmitting"
-                @click="submitQuery"
-              >
-                {{ isSubmitting ? "Submitting..." : "Submit Answer" }}
-              </button>
-            </div>
-          </section>
-
-          <FeedbackPanel :feedback="feedback" />
-
-          <section class="result-section">
-            <div class="result-header">
-              <h2>Your result</h2>
-              <span class="badge">DuckDB</span>
-            </div>
-            <ResultTable :result="userResult" empty-message="Run your query to see results." />
-          </section>
-
-          <section v-if="expectedResult" class="result-section">
-            <div class="result-header">
-              <h2>Expected result</h2>
-            </div>
-            <ResultTable :result="expectedResult" />
-          </section>
-        </main>
-
-        <aside class="workspace-panel right-panel">
-          <SchemaViewer :schema="bossProblem.schema" />
-          <SampleDataViewer
-            :schema="bossProblem.schema"
-            :seed-data="bossProblem.seed_data"
-          />
-
-          <section class="panel-section">
-            <div class="result-header">
-              <h2>Expected output</h2>
-            </div>
-            <ResultTable
-              :result="bossProblem.expected_result"
-              empty-message="Expected output is not available."
-            />
-          </section>
-
-          <HintPanel :hints="bossProblem.hints" />
-
-          <section class="panel-section">
-            <h2>Common mistakes</h2>
-            <ul class="compact-list">
-              <li v-for="mistake in bossProblem.common_mistakes" :key="mistake">
-                {{ mistake }}
-              </li>
-            </ul>
-          </section>
-        </aside>
-      </div>
-    </div>
+      <template #success-action>
+        <RouterLink class="button button-primary" to="/roadmap">Back to roadmap</RouterLink>
+      </template>
+    </WorkspaceShell>
   </section>
 </template>
 
 <script setup>
-import FeedbackPanel from "../components/learning/FeedbackPanel.vue";
-import HintPanel from "../components/learning/HintPanel.vue";
-import ResultTable from "../components/learning/ResultTable.vue";
-import SampleDataViewer from "../components/learning/SampleDataViewer.vue";
-import SchemaViewer from "../components/learning/SchemaViewer.vue";
-import SqlEditor from "../components/learning/SqlEditor.vue";
+import { computed } from "vue";
+
+import WorkspaceHeader from "../components/learning/WorkspaceHeader.vue";
+import WorkspaceShell from "../components/learning/WorkspaceShell.vue";
 import ConceptBadge from "../components/ui/ConceptBadge.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
 import { useBossWorkspace } from "../composables/useBossWorkspace";
-import { getLessonStatus } from "../services/progressStorage";
 
 const {
   route,
@@ -198,184 +110,30 @@ const {
   isSubmitting,
   errorMessage,
   nextIncompleteLesson,
-  progress,
   runQuery,
   submitQuery,
+  resetWorkspace,
 } = useBossWorkspace();
+
+const prerequisites = computed(() =>
+  (bossProblem.value?.prerequisites || []).map(
+    (lessonId) =>
+      moduleData.value?.lessons?.find((lesson) => lesson.id === lessonId)?.title ||
+      lessonId,
+  ),
+);
 </script>
 
 <style scoped>
 .workspace-page {
-  height: 100%;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: var(--space-2);
 }
 
 .workspace-state {
   margin: var(--space-3);
-}
-
-.dense-workspace {
-  display: grid;
-  grid-template-rows: 38px minmax(0, 1fr);
-  gap: var(--space-2);
-  height: 100%;
-  min-height: 0;
-}
-
-.workspace-topbar,
-.workspace-panel {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.workspace-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-}
-
-.crumbs,
-.topbar-actions,
-.concept-list,
-.result-header {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-/* Lesson navigator (shared styling with LessonPage) */
-.lesson-navigator {
-  display: grid;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  padding: var(--space-1) var(--space-1) var(--space-2);
-}
-
-.lesson-nav-heading {
-  justify-content: space-between;
-}
-
-.lesson-nav-heading h2 {
-  margin: 0;
-  font-size: var(--font-md);
-}
-
-.lesson-nav-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 3px;
-}
-
-.lesson-nav-link {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  align-items: center;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  padding: 6px;
-}
-
-.lesson-nav-link:hover,
-.lesson-nav-link.router-link-active {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.lesson-nav-link span,
-.lesson-nav-link small {
-  font-weight: 850;
-}
-
-.lesson-nav-link strong {
-  overflow: hidden;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lesson-nav-link.router-link-active strong {
-  color: var(--color-primary);
-}
-
-.boss-link {
-  border-color: #f1bf76;
-  background: var(--color-warning-soft);
-}
-
-/* end lesson navigator */
-
-.workspace-columns {
-  display: grid;
-  grid-template-columns: minmax(260px, 30%) minmax(360px, 42%) minmax(260px, 28%);
-  gap: var(--space-2);
-  min-height: 0;
-}
-
-.workspace-panel {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-3);
-}
-
-.crumbs {
-  min-width: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-}
-
-.crumbs a {
-  color: var(--color-primary);
-}
-
-.crumbs strong {
-  overflow: hidden;
-  color: var(--color-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-columns {
-  display: grid;
-  grid-template-columns: minmax(260px, 30%) minmax(360px, 42%) minmax(260px, 28%);
-  gap: var(--space-2);
-  min-height: 0;
-}
-
-.workspace-panel {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-3);
-}
-
-.panel-section,
-.editor-section,
-.result-section,
-.boss-prompt {
-  display: grid;
-  gap: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-2);
-}
-
-.panel-section:last-child,
-.result-section:last-child {
-  border-bottom: 0;
 }
 
 h1,
@@ -385,73 +143,40 @@ p {
 }
 
 h1 {
-  color: var(--color-text);
-  font-size: 19px;
+  font-size: 22px;
   line-height: 1.25;
 }
 
 h2 {
-  color: var(--color-text);
-  font-size: var(--font-md);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-base);
 }
 
-p,
-.compact-list {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.45;
+.badge {
+  justify-self: start;
 }
 
-.compact-list {
+.suggestion {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  padding: 12px 14px;
+}
+
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+ul {
   display: grid;
   gap: var(--space-1);
   margin: 0;
   padding-left: 18px;
-}
-
-.boss-prompt {
-  border-left: 3px solid var(--color-warning);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-warning-soft);
-  padding: var(--space-2);
-}
-
-.result-header {
-  justify-content: space-between;
-}
-
-.center-panel :deep(.result-table) {
-  max-height: 190px;
-}
-
-@media (max-width: 1100px) {
-  .workspace-columns {
-    grid-template-columns: minmax(260px, 34%) minmax(360px, 66%);
-  }
-
-  .right-panel {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 760px) {
-  .workspace-page {
-    height: auto;
-  }
-
-  .dense-workspace,
-  .workspace-columns {
-    height: auto;
-  }
-
-  .workspace-columns,
-  .right-panel {
-    grid-template-columns: 1fr;
-  }
-
-  .workspace-panel {
-    overflow: visible;
-  }
+  color: var(--color-text-muted);
 }
 </style>

@@ -1,48 +1,50 @@
 <template>
   <RouterLink
     class="module-row"
+    :class="{ 'is-recommended': recommended }"
     :to="`/roadmap/${module.id}`"
   >
-    <span class="module-number">{{ String(module.order).padStart(2, "0") }}</span>
-
-    <div class="module-main">
-      <div class="module-title-line">
-        <h2>{{ module.title }}</h2>
-        <DifficultyBadge :difficulty="module.difficulty" />
+    <div class="module-title-line">
+      <h2>{{ module.title }}</h2>
+      <span class="module-badges">
+        <span v-if="recommended" class="badge badge-primary">Suggested next</span>
         <span
           class="badge"
           :class="{ 'badge-easy': status === 'Completed', 'badge-medium': status === 'In Progress' }"
         >
           {{ status }}
         </span>
-        <span v-if="recommended" class="badge">Suggested next</span>
-      </div>
-      <p>{{ module.goal }}</p>
-      <div class="concept-list">
-        <ConceptBadge
-          v-for="concept in visibleConcepts"
-          :key="concept"
-          :concept="concept"
-        />
-        <span v-if="hiddenConceptCount" class="badge">+{{ hiddenConceptCount }}</span>
-      </div>
+      </span>
     </div>
+    <p>{{ module.goal }}</p>
+    <p class="module-meta">
+      {{ module.lessons_count || 0 }} lessons and a boss challenge.
+      <template v-if="module.difficulty">{{ module.difficulty }}.</template>
+    </p>
 
-    <div class="module-meta">
-      <span>{{ module.lessons_count || 0 }} lessons</span>
-      <span>Boss</span>
-      <span v-if="buildsOnCount">Builds on {{ buildsOnCount }}</span>
+    <div v-if="recommended || status === 'In Progress'" class="module-footer">
+      <div class="module-progress">
+        <ProgressBar
+          :value="completedLessons"
+          :max="module.lessons_count || 0"
+          :label="`Lessons completed in ${module.title}`"
+        />
+        <span>{{ completedLessons }} of {{ module.lessons_count || 0 }}</span>
+      </div>
+      <!-- The whole card is the link; this only shows where it leads. -->
+      <span v-if="recommended" class="button button-primary">
+        {{ status === "Not Started" ? "Start module" : "Continue module" }}
+      </span>
     </div>
   </RouterLink>
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { RouterLink } from "vue-router";
 
-import ConceptBadge from "../ui/ConceptBadge.vue";
-import DifficultyBadge from "../ui/DifficultyBadge.vue";
+import ProgressBar from "../ui/ProgressBar.vue";
 
-const props = defineProps({
+defineProps({
   module: {
     type: Object,
     required: true,
@@ -51,59 +53,51 @@ const props = defineProps({
     type: String,
     default: "Not Started",
   },
+  completedLessons: {
+    type: Number,
+    default: 0,
+  },
   recommended: {
     type: Boolean,
     default: false,
   },
 });
-
-const visibleConcepts = computed(() => (props.module.concepts || []).slice(0, 4));
-const hiddenConceptCount = computed(() =>
-  Math.max((props.module.concepts || []).length - visibleConcepts.value.length, 0),
-);
-const buildsOnCount = computed(() => (props.module.builds_on_modules || []).length);
 </script>
 
 <style scoped>
 .module-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) 96px;
-  gap: var(--space-3);
-  align-items: center;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-bottom: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  padding: var(--space-2) var(--space-3);
+  padding: 14px 18px;
 }
 
 .module-row:hover {
   border-color: var(--color-primary);
-  background: var(--color-surface-muted);
 }
 
-.module-number {
-  color: var(--color-primary);
-  font-family: "Cascadia Code", Consolas, monospace;
-  font-size: var(--font-sm);
-  font-weight: 850;
-}
-
-.module-main {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
+.module-row.is-recommended {
+  border: 2px solid var(--color-primary);
 }
 
 .module-title-line,
-.concept-list,
-.module-meta {
+.module-badges,
+.module-footer,
+.module-progress {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
-.module-title-line {
-  flex-wrap: wrap;
+.module-title-line,
+.module-footer {
+  justify-content: space-between;
 }
 
 h2,
@@ -112,40 +106,31 @@ p {
 }
 
 h2 {
-  color: var(--color-text);
   font-size: var(--font-md);
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 p {
-  overflow: hidden;
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.concept-list {
-  flex-wrap: wrap;
 }
 
 .module-meta {
-  align-items: flex-end;
-  flex-direction: column;
-  color: var(--color-text-muted);
   font-size: var(--font-xs);
-  font-weight: 750;
+  font-weight: 600;
 }
 
-@media (max-width: 720px) {
-  .module-row {
-    grid-template-columns: 32px minmax(0, 1fr);
-  }
+.module-footer {
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
 
-  .module-meta {
-    align-items: flex-start;
-    grid-column: 2;
-  }
+.module-progress {
+  flex: 1 1 240px;
+  flex-wrap: nowrap;
+  max-width: 360px;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  white-space: nowrap;
 }
 </style>

@@ -54,7 +54,7 @@ function readCell(row, column, columnIndex) {
 
 <style scoped>
 .result-table {
-  max-height: 220px;
+  max-height: 320px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
@@ -63,13 +63,13 @@ function readCell(row, column, columnIndex) {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-xs);
+  font-size: var(--font-sm);
 }
 
 th,
 td {
   border-bottom: 1px solid var(--color-border);
-  padding: 6px 8px;
+  padding: 8px 12px;
   text-align: left;
   white-space: nowrap;
 }

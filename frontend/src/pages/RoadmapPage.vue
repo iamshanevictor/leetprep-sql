@@ -1,80 +1,80 @@
 <template>
   <section class="page roadmap-page">
-    <PageHeader
-      title="SQL Learning Roadmap"
-      :subtitle="roadmap?.description || 'Build SQL skills one pattern at a time.'"
-    />
-
     <LoadingState v-if="isLoading" message="Loading roadmap..." />
     <ErrorState v-else-if="errorMessage" title="Could not load roadmap" :message="errorMessage" />
-    <div v-else-if="modules.length" class="roadmap-layout">
-      <aside class="card side-list">
-        <h2>Modules</h2>
-        <RouterLink
-          v-for="module in modules"
-          :key="module.id"
-          class="side-link"
-          :to="`/roadmap/${module.id}`"
-          @mouseenter="prefetchModule(module.id)"
-          @focus="prefetchModule(module.id)"
-        >
-          <span>{{ String(module.order).padStart(2, "0") }}</span>
-          <strong>{{ module.title }}</strong>
-        </RouterLink>
-      </aside>
-
-      <main class="roadmap-list">
-        <RoadmapModuleCard
-          v-for="module in modules"
-          :key="module.id"
-          :module="module"
-          :status="getRoadmapModuleStatus(module, progress)"
-          :recommended="module.id === recommendedModuleId"
-          @mouseenter="prefetchModule(module.id)"
-          @focus="prefetchModule(module.id)"
-        />
-      </main>
-
-      <aside class="card summary-panel">
-        <h2>Summary</h2>
-        <dl>
-          <div>
-            <dt>Modules</dt>
-            <dd>{{ modules.length }}</dd>
-          </div>
-          <div>
-            <dt>Lessons ready</dt>
-            <dd>{{ lessonCount }}</dd>
-          </div>
-          <div>
-            <dt>Status</dt>
-            <dd>{{ progressSummary.completedModules }} complete</dd>
-          </div>
-        </dl>
-        <p>
-          Progress is saved in this browser with no account required.
-        </p>
-      </aside>
-    </div>
     <EmptyState
-      v-else
+      v-else-if="!modules.length"
       title="Roadmap modules have not been added yet."
       message="Add module metadata in the backend roadmap JSON to start building the path."
     />
+    <div v-else class="split">
+      <div class="split-main path-column">
+        <header class="page-header">
+          <p class="page-eyebrow">Guided path</p>
+          <h1 class="page-title">SQL Learning Roadmap</h1>
+          <p class="page-subtitle">
+            {{ roadmap.description || "Build SQL skills one pattern at a time." }}
+          </p>
+        </header>
+
+        <ol class="path">
+          <li
+            v-for="module in modules"
+            :key="module.id"
+            class="path-step"
+            :class="{
+              'is-recommended': module.id === recommendedModuleId,
+              'is-complete': statusOf(module) === 'Completed',
+            }"
+          >
+            <div class="path-marker" aria-hidden="true">
+              <span class="path-number">{{ String(module.order).padStart(2, "0") }}</span>
+              <span class="path-line" />
+            </div>
+            <RoadmapModuleCard
+              :module="module"
+              :status="statusOf(module)"
+              :completed-lessons="getCompletedLessonCount(module.id, progress)"
+              :recommended="module.id === recommendedModuleId"
+              @mouseenter="prefetchModule(module.id)"
+              @focus="prefetchModule(module.id)"
+            />
+          </li>
+        </ol>
+      </div>
+
+      <aside class="split-side summary">
+        <section class="card">
+          <h2 class="card-title">Overall progress</h2>
+          <p class="summary-count">
+            {{ progressSummary.completedLessons }} <span>of {{ lessonCount }} lessons</span>
+          </p>
+          <ProgressBar
+            :value="progressSummary.completedLessons"
+            :max="lessonCount"
+            label="Lessons completed"
+          />
+          <p class="muted">
+            {{ progressSummary.completedModules }} of {{ modules.length }} modules complete.
+            Saved in this browser, no account required.
+          </p>
+        </section>
+      </aside>
+    </div>
   </section>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
-import { fetchRoadmap } from "../api/roadmap";
-import { prefetchModule } from "../api/roadmap";
-import PageHeader from "../components/layout/PageHeader.vue";
+import { fetchRoadmap, prefetchModule } from "../api/roadmap";
 import RoadmapModuleCard from "../components/roadmap/RoadmapModuleCard.vue";
 import EmptyState from "../components/ui/EmptyState.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
+import ProgressBar from "../components/ui/ProgressBar.vue";
 import {
+  getCompletedLessonCount,
   getProgressSummary,
   getRecommendedModule,
   getRoadmapModuleStatus,
@@ -97,6 +97,10 @@ const recommendedModuleId = computed(
   () => getRecommendedModule(modules.value, progress.value)?.id,
 );
 
+function statusOf(module) {
+  return getRoadmapModuleStatus(module, progress.value);
+}
+
 onMounted(async () => {
   unsubscribeProgress = subscribeProgress((nextProgress) => {
     progress.value = nextProgress;
@@ -118,86 +122,97 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.roadmap-layout {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 230px;
-  gap: var(--space-2);
-  align-items: start;
+.path-column {
+  gap: 20px;
 }
 
-.side-list,
-.summary-panel {
-  position: sticky;
-  top: 57px;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.side-list h2,
-.summary-panel h2 {
+.path {
   margin: 0;
-  font-size: var(--font-md);
+  padding: 0;
+  list-style: none;
 }
 
-.side-link {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: var(--space-1);
-  align-items: center;
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-}
-
-.side-link strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.side-link.router-link-active {
-  color: var(--color-primary);
-}
-
-.roadmap-list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-dl {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-dl div {
+.path-step {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-1);
+  gap: var(--space-4);
 }
 
-dt,
-dd,
-.summary-panel p {
-  margin: 0;
+.path-marker {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+
+.path-number {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
+  font-family: var(--font-mono);
+  font-weight: 600;
 }
 
-dd {
-  color: var(--color-text);
+.path-line {
+  flex: 1;
+  width: 2px;
+  background: var(--color-border);
+}
+
+.path-step:last-child .path-line {
+  display: none;
+}
+
+.path-step.is-complete .path-number {
+  border-color: var(--color-success);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.path-step.is-recommended .path-number {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.summary {
+  position: sticky;
+  top: 80px;
+}
+
+.summary .card {
+  display: grid;
+  gap: 10px;
+}
+
+.summary p {
+  margin: 0;
+}
+
+.summary-count {
+  font-size: 30px;
   font-weight: 800;
 }
 
-@media (max-width: 1080px) {
-  .roadmap-layout {
-    grid-template-columns: 1fr;
-  }
+.summary-count span {
+  color: var(--color-text-muted);
+  font-size: var(--font-base);
+  font-weight: 600;
+}
 
-  .side-list,
-  .summary-panel {
+@media (max-width: 920px) {
+  .summary {
     position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .path-marker {
+    display: none;
   }
 }
 </style>

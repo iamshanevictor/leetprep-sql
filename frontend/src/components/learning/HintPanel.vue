@@ -1,13 +1,19 @@
 <template>
-  <section class="compact-panel">
-    <button class="hint-toggle" type="button" @click="isOpen = !isOpen">
-      {{ isOpen ? "Hide hints" : `Show hints (${hints.length})` }}
-    </button>
-
-    <ol v-if="isOpen" class="hint-list">
-      <li v-for="hint in hints" :key="hint">{{ hint }}</li>
+  <p v-if="!hints.length" class="muted">There are no hints for this one.</p>
+  <template v-else>
+    <p class="muted">
+      Reveal one hint at a time, so you only take as much help as you need.
+    </p>
+    <ol aria-live="polite">
+      <li v-for="(hint, index) in hints.slice(0, shown)" :key="hint">
+        <strong>Hint {{ index + 1 }}</strong>
+        {{ hint }}
+      </li>
     </ol>
-  </section>
+    <button v-if="shown < hints.length" class="button" type="button" @click="shown += 1">
+      Show next hint
+    </button>
+  </template>
 </template>
 
 <script setup>
@@ -20,34 +26,34 @@ defineProps({
   },
 });
 
-const isOpen = ref(false);
+const shown = ref(1);
 </script>
 
 <style scoped>
-.compact-panel {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-}
-
-.hint-toggle {
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  color: var(--color-primary);
-  cursor: pointer;
-  font-size: var(--font-sm);
-  font-weight: 750;
-  padding: 6px 9px;
-}
-
-.hint-list {
-  display: grid;
-  gap: var(--space-1);
+p {
   margin: 0;
-  padding-left: 20px;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  line-height: 1.4;
+}
+
+ol {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  padding: 12px 14px;
+}
+
+strong {
+  display: block;
+}
+
+.button {
+  justify-self: start;
 }
 </style>

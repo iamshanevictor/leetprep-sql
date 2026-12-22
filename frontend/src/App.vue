@@ -1,10 +1,11 @@
 <template>
-  <div class="app-shell">
-    <AppNavbar :workspace="isWorkspaceRoute" />
-    <main :class="mainClass">
+  <div class="app-shell" :class="{ 'has-tab-bar': !isWorkspaceRoute }">
+    <!-- The workspaces bring their own header, so the editor gets the height. -->
+    <AppNavbar v-if="!isWorkspaceRoute" />
+    <main :class="isWorkspaceRoute ? 'workspace-container' : 'page-container'">
       <RouterView />
     </main>
-    <footer class="app-footer" :class="{ 'is-workspace-footer': isWorkspaceRoute }">
+    <footer v-if="!isWorkspaceRoute" class="app-footer">
       <a
         href="https://svictor.vercel.app"
         target="_blank"
@@ -29,7 +30,4 @@ const route = useRoute();
 const workspaceRoutes = ["roadmap-lesson", "roadmap-boss"];
 
 const isWorkspaceRoute = computed(() => workspaceRoutes.includes(route.name));
-const mainClass = computed(() =>
-  isWorkspaceRoute.value ? "workspace-container" : "page-container",
-);
 </script>

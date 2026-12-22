@@ -1,10 +1,8 @@
 <template>
-  <header class="app-navbar" :class="{ 'is-workspace': workspace }">
+  <header class="app-navbar">
     <div class="navbar-inner">
       <RouterLink class="brand" to="/" aria-label="LeetPrep-SQL dashboard">
-        <span class="brand-mark">
-          <img src="/favicon.png" alt="SQL logo" />
-        </span>
+        <img src="/favicon.png" alt="" />
         <span>LeetPrep-SQL</span>
       </RouterLink>
 
@@ -14,60 +12,42 @@
         <RouterLink to="/problems">Problems</RouterLink>
       </nav>
 
-      <button
-        class="theme-toggle"
-        type="button"
-        :aria-label="`Switch to ${nextThemeLabel} mode`"
-        :title="`Switch to ${nextThemeLabel} mode`"
-        @click="toggleTheme"
-      >
-        <svg
-          v-if="theme === 'dark'"
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="m4.93 4.93 1.41 1.41" />
-          <path d="m17.66 17.66 1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="m6.34 17.66-1.41 1.41" />
-          <path d="m19.07 4.93-1.41 1.41" />
-        </svg>
-        <svg
-          v-else
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-        >
-          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 7 7 0 1 0 20.5 14.5Z" />
-        </svg>
-      </button>
+      <div class="navbar-end">
+        <span v-if="streak" class="streak">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 3c1 4 6 5 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 0-6 2-8.5Z" />
+          </svg>
+          {{ streak }} day streak
+        </span>
+        <ThemeToggle />
+      </div>
     </div>
   </header>
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 
-import { getStoredTheme, saveTheme } from "../../services/themeStorage";
+import ThemeToggle from "./ThemeToggle.vue";
+import {
+  getProgressSummary,
+  loadProgress,
+  subscribeProgress,
+} from "../../services/progressStorage";
 
-defineProps({
-  workspace: {
-    type: Boolean,
-    default: false,
-  },
+const progress = ref(loadProgress());
+const streak = computed(() => getProgressSummary([], progress.value).currentStreak);
+let unsubscribeProgress = null;
+
+onMounted(() => {
+  unsubscribeProgress = subscribeProgress((nextProgress) => {
+    progress.value = nextProgress;
+  });
 });
 
-const theme = ref(getStoredTheme());
-const nextThemeLabel = ref(theme.value === "dark" ? "light" : "dark");
-
-function toggleTheme() {
-  theme.value = theme.value === "dark" ? "light" : "dark";
-  nextThemeLabel.value = theme.value === "dark" ? "light" : "dark";
-  saveTheme(theme.value);
-}
+onUnmounted(() => {
+  unsubscribeProgress?.();
+});
 </script>
 
 <style scoped>
@@ -76,132 +56,115 @@ function toggleTheme() {
   top: 0;
   z-index: 20;
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-nav-bg);
-  backdrop-filter: blur(12px);
-  min-height: 45px;
-  padding: 6px 0;
+  background: var(--color-surface);
 }
 
 .navbar-inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-3);
-  width: min(1280px, calc(100% - 24px));
+  gap: 24px;
+  width: min(var(--page-width), calc(100% - 48px));
   margin: 0 auto;
+  padding: var(--space-2) 0;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
+  min-height: var(--target-size);
   color: var(--color-text);
-  font-size: 15px;
-  font-weight: 850;
+  font-size: var(--font-md);
+  font-weight: 800;
   white-space: nowrap;
 }
 
-.brand-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: none;
-  padding: 0;
-}
-
-.brand-mark img {
-  display: block;
-  width: 100%;
-  height: 100%;
+.brand img {
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
 
 .nav-links {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-start;
   gap: var(--space-1);
-  margin-left: auto;
 }
 
 .nav-links a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
   border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  font-size: var(--font-sm);
-  font-weight: 750;
-  padding: 6px 9px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+  padding: 0 14px;
 }
 
 .nav-links a.router-link-active {
   background: var(--color-primary-soft);
   color: var(--color-primary);
+  font-weight: 700;
 }
 
-.app-navbar.is-workspace {
-  border-bottom-color: var(--color-border);
-  background: var(--color-nav-bg);
+.navbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
 }
 
-.app-navbar.is-workspace .brand {
-  color: var(--color-text);
-}
-
-.app-navbar.is-workspace .brand-mark {
-  background: var(--color-primary);
-  color: #ffffff;
-}
-
-.app-navbar.is-workspace .nav-links a {
-  color: var(--color-text-muted);
-}
-
-.app-navbar.is-workspace .nav-links a.router-link-active {
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-
-.theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  min-height: 30px;
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  padding: 0;
+  border-radius: 999px;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  padding: 6px 12px;
 }
 
-.theme-toggle:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.theme-toggle svg {
+.streak svg {
   width: 16px;
   height: 16px;
   fill: none;
-  stroke: currentColor;
+  stroke: var(--color-warning);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 680px) {
   .navbar-inner {
-    align-items: flex-start;
-    flex-direction: column;
-    width: min(100% - 16px, 1280px);
+    gap: var(--space-2);
+    width: calc(100% - 32px);
   }
 
+  /* Phones get the navigation as a bottom tab bar, within thumb reach. */
   .nav-links {
-    justify-content: flex-start;
-    margin-left: 0;
-    width: 100%;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    gap: 0;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-surface);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .nav-links a {
+    flex: 1;
+    justify-content: center;
+    min-height: 56px;
+    border-top: 3px solid transparent;
+    border-radius: 0;
+  }
+
+  .nav-links a.router-link-active {
+    border-top-color: var(--color-primary);
+    background: transparent;
   }
 }
 </style>

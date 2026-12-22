@@ -1,7 +1,7 @@
 <template>
   <article class="boss-row">
     <div class="boss-main">
-      <span class="badge badge-medium">Boss Problem</span>
+      <p class="boss-eyebrow">Boss challenge</p>
       <h2>{{ bossProblem?.title || module?.boss_problem_title || "Final Challenge" }}</h2>
       <p>
         {{
@@ -14,20 +14,20 @@
       </p>
     </div>
 
-    <span
-      v-if="bossProblem && status === 'Completed'"
-      class="badge badge-easy"
-    >
-      Completed
-    </span>
-    <RouterLink
-      v-if="bossProblem"
-      class="button button-primary"
-      :to="`/roadmap/${moduleId || bossProblem.module_id}/boss`"
-    >
-      {{ status === "Completed" ? "Review Boss" : "Start Boss" }}
-    </RouterLink>
-    <span v-else class="badge">Coming soon</span>
+    <div class="boss-actions">
+      <span v-if="bossProblem && status === 'Completed'" class="badge badge-easy">
+        Completed
+      </span>
+      <RouterLink
+        v-if="bossProblem"
+        class="button"
+        :class="{ 'button-primary': !lessonsRemaining }"
+        :to="`/roadmap/${moduleId || bossProblem.module_id}/boss`"
+      >
+        {{ status === "Completed" ? "Review boss" : "Start boss" }}
+      </RouterLink>
+      <span v-else class="badge">Coming soon</span>
+    </div>
   </article>
 </template>
 
@@ -59,18 +59,26 @@ defineProps({
 <style scoped>
 .boss-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  border: 1px solid #f1bf76;
+  gap: var(--space-4);
+  border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-md);
   background: var(--color-warning-soft);
-  padding: var(--space-3);
+  padding: 20px;
 }
 
 .boss-main {
   display: grid;
-  gap: 4px;
+  flex: 1 1 320px;
+  gap: var(--space-1);
+}
+
+.boss-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 h2,
@@ -79,19 +87,14 @@ p {
 }
 
 h2 {
-  color: var(--color-text);
-  font-size: var(--font-md);
+  font-size: 18px;
+  line-height: 1.3;
 }
 
-p {
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-}
-
-@media (max-width: 680px) {
-  .boss-row {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+.boss-eyebrow {
+  color: var(--color-warning-text);
+  font-size: var(--font-xs);
+  font-weight: 800;
+  text-transform: uppercase;
 }
 </style>

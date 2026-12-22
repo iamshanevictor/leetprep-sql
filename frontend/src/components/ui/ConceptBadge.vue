@@ -1,5 +1,5 @@
 <template>
-  <span class="badge concept-badge">{{ concept }}</span>
+  <span class="badge">{{ concept }}</span>
 </template>
 
 <script setup>
@@ -10,11 +10,3 @@ defineProps({
   },
 });
 </script>
-
-<style scoped>
-.concept-badge {
-  border-color: #c8dcff;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-}
-</style>
