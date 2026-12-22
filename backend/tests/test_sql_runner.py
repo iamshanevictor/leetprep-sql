@@ -40,6 +40,24 @@ def test_duckdb_rejects_unsafe_query():
         run_user_query(lesson, "DROP TABLE employees")
 
 
+@pytest.mark.parametrize(
+    "query_template",
+    [
+        "SELECT content FROM read_text('{path}')",
+        "SELECT * FROM read_csv_auto('{path}')",
+        "SELECT * FROM glob('{path}')",
+        "SELECT * FROM '{path}'",
+    ],
+)
+def test_duckdb_cannot_read_server_files(tmp_path, query_template):
+    secret_file = tmp_path / "secret.csv"
+    secret_file.write_text("value\ndo-not-leak\n", encoding="utf-8")
+    lesson = get_lesson("module_01_salary_comparison", "lesson_01_group_by_avg")
+
+    with pytest.raises(SQLExecutionError):
+        run_user_query(lesson, query_template.format(path=secret_file.as_posix()))
+
+
 def test_duckdb_rejects_query_that_is_too_long(monkeypatch):
     lesson = get_lesson("module_01_salary_comparison", "lesson_01_group_by_avg")
     monkeypatch.setattr(sql_runner, "MAX_QUERY_LENGTH", 10)

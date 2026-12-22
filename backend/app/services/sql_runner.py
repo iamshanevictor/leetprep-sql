@@ -57,6 +57,9 @@ def _configure_connection(connection):
     connection.execute("PRAGMA enable_progress_bar=false")
     connection.execute("SET threads=1")
     connection.execute(f"SET memory_limit = '{DUCKDB_MEMORY_LIMIT}'")
+    # Learner SQL must never reach the server's files or network. DuckDB enforces
+    # this itself, so it does not depend on the checks in sql_safety.
+    connection.execute("SET enable_external_access=false")
 
 
 def _execute_limited_query(connection, query):
