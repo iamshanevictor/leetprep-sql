@@ -107,7 +107,12 @@
           </section>
 
           <section class="editor-section">
-            <SqlEditor v-model="query" :disabled="isRunning || isSubmitting" />
+            <SqlEditor
+              v-model="query"
+              :schema="lesson.schema"
+              :disabled="isRunning || isSubmitting"
+              @run="runQuery"
+            />
             <div class="actions">
               <button
                 class="button button-secondary"

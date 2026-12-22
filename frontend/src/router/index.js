@@ -1,12 +1,14 @@
 import { createRouter, createWebHistory } from "vue-router";
 
 import DashboardPage from "../pages/DashboardPage.vue";
-import BossProblemPage from "../pages/BossProblemPage.vue";
-import LessonPage from "../pages/LessonPage.vue";
 import ModulePage from "../pages/ModulePage.vue";
 import ProblemDetailPage from "../pages/ProblemDetailPage.vue";
 import ProblemListPage from "../pages/ProblemListPage.vue";
 import RoadmapPage from "../pages/RoadmapPage.vue";
+
+// The workspaces carry the SQL editor, so they load only when first opened.
+const LessonPage = () => import("../pages/LessonPage.vue");
+const BossProblemPage = () => import("../pages/BossProblemPage.vue");
 
 const routes = [
   {

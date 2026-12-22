@@ -96,8 +96,10 @@
           <section class="editor-section">
             <SqlEditor
               v-model="query"
+              :schema="bossProblem.schema"
               :disabled="isRunning || isSubmitting"
               placeholder="WITH ... AS (...)&#10;SELECT ...;"
+              @run="runQuery"
             />
             <div class="actions">
               <button
