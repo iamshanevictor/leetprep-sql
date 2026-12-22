@@ -74,6 +74,23 @@ def get_boss_problem(module_id):
     return _load_json(boss_path)
 
 
+def to_public_content(content):
+    """Return a copy of a lesson or boss problem without its answer."""
+    public = {
+        key: value
+        for key, value in content.items()
+        if key not in ("expected_query", "explanation")
+    }
+    if "practice" in public:
+        public["practice"] = {
+            key: value
+            for key, value in public["practice"].items()
+            if key != "expected_query"
+        }
+
+    return public
+
+
 def _lesson_summary(lesson):
     return {
         "id": lesson.get("id"),

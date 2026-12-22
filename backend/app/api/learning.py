@@ -7,6 +7,7 @@ from app.services.learning_loader import (
     get_module,
     list_modules,
     load_roadmap,
+    to_public_content,
 )
 from app.services.sql_runner import SQLExecutionError, run_user_query
 
@@ -111,8 +112,8 @@ def submit_boss_query(module_id):
 
 
 def _with_expected_result(content):
-    """Attach expected output for LeetCode-style examples."""
-    enriched_content = dict(content)
+    """Replace the answer with its expected output for LeetCode-style examples."""
+    enriched_content = to_public_content(content)
     expected_query = _get_expected_query(content)
 
     if expected_query is None:

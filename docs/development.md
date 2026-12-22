@@ -18,6 +18,8 @@ Backend settings are defined in `backend/app/config.py` and `backend/app/service
 | `SQL_QUERY_TIMEOUT_SECONDS` | `5` | Query execution limit |
 | `DUCKDB_MEMORY_LIMIT` | `128MB` | DuckDB memory cap |
 
+`python run.py` starts without Flask's debugger or auto-reload. Set `FLASK_DEBUG=1` to enable them, only on a network you trust, because the server listens on every interface.
+
 The frontend defaults to `http://localhost:5000/api` when `VITE_API_BASE_URL` is unset. `frontend/.env.example` contains a hosted API URL; set a local URL explicitly if you copy it into `frontend/.env` for development.
 
 ## Checks

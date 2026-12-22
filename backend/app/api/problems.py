@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from app.services.grader import grade_submission
+from app.services.learning_loader import to_public_content
 from app.services.problem_loader import get_problem, list_problems
 from app.services.sql_runner import run_user_query
 
@@ -29,7 +30,7 @@ def get_problem_detail(problem_id):
             404,
         )
 
-    return jsonify({"problem": problem})
+    return jsonify({"problem": to_public_content(problem)})
 
 
 @problems_bp.post("/problems/<problem_id>/run")
