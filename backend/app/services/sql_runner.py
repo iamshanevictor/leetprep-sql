@@ -60,6 +60,8 @@ def _configure_connection(connection):
     # Learner SQL must never reach the server's files or network. DuckDB enforces
     # this itself, so it does not depend on the checks in sql_safety.
     connection.execute("SET enable_external_access=false")
+    # Keeps the limits above from being changed for the rest of the connection.
+    connection.execute("SET lock_configuration=true")
 
 
 def _execute_limited_query(connection, query):

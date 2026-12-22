@@ -1,3 +1,5 @@
+import pytest
+
 from app import create_app
 
 
@@ -102,3 +104,29 @@ def test_boss_submit_endpoint_correct_answer():
 
     assert response.status_code == 200
     assert response.get_json()["is_correct"] is True
+
+
+@pytest.mark.parametrize(
+    "url, key",
+    [
+        ("/api/modules/module_01_salary_comparison/lessons/lesson_01_group_by_avg", "lesson"),
+        ("/api/modules/module_01_salary_comparison/lessons/boss_problem", "lesson"),
+        ("/api/modules/module_01_salary_comparison/boss", "boss_problem"),
+        ("/api/problems/learning:module_01_salary_comparison:boss", "problem"),
+        (
+            "/api/problems/learning:module_01_salary_comparison:lesson:lesson_01_group_by_avg",
+            "problem",
+        ),
+    ],
+)
+def test_content_endpoints_do_not_send_the_answer(url, key):
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.get(url)
+
+    content = response.get_json()[key]
+    assert response.status_code == 200
+    assert "expected_query" not in content
+    assert "explanation" not in content
+    assert "expected_query" not in content.get("practice", {})
