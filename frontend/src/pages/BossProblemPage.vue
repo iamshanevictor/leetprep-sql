@@ -13,7 +13,7 @@
         <div class="crumbs">
           <RouterLink :to="`/roadmap/${route.params.moduleId}`">Module</RouterLink>
           <span>/</span>
-          <strong>{{ bossUnlocked ? bossProblem.title : "Boss Problem Locked" }}</strong>
+          <strong>{{ bossProblem.title }}</strong>
         </div>
         <div class="topbar-actions">
           <span class="badge badge-medium">Boss Problem</span>
@@ -21,39 +21,11 @@
         </div>
       </header>
 
-      <section v-if="moduleData && bossUnlocked" class="lesson-navigator">
+      <section v-if="moduleData" class="lesson-navigator">
         <div class="lesson-nav-heading">
           <div>
             <p class="page-eyebrow">Current module</p>
             <h2>{{ moduleData.title }}</h2>
-          </div>
-          <div class="lesson-nav-actions">
-            <RouterLink
-              v-if="previousLesson"
-              class="button button-secondary"
-              :to="`/roadmap/${route.params.moduleId}/lessons/${previousLesson.id}`"
-              @mouseenter="prefetchLesson(route.params.moduleId, previousLesson.id)"
-              @focus="prefetchLesson(route.params.moduleId, previousLesson.id)"
-            >
-              Previous
-            </RouterLink>
-            <RouterLink
-              v-if="nextLesson && nextLessonUnlocked"
-              class="button button-primary"
-              :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
-              @mouseenter="prefetchLesson(route.params.moduleId, nextLesson.id)"
-              @focus="prefetchLesson(route.params.moduleId, nextLesson.id)"
-            >
-              Next Lesson
-            </RouterLink>
-            <span
-              v-else-if="nextLesson"
-              class="button button-primary is-disabled"
-              aria-disabled="true"
-              title="Complete this lesson to unlock the next lesson."
-            >
-              Next Lesson
-            </span>
           </div>
         </div>
         <div class="lesson-nav-list">
@@ -61,31 +33,18 @@
             v-for="(moduleLesson, index) in moduleData.lessons"
             :key="moduleLesson.id"
             class="lesson-nav-link"
-            :class="{ 'is-locked': !isLessonUnlocked(moduleData, moduleLesson.id, progress, roadmapModules) }"
-            :to="lessonNavTarget(moduleLesson)"
-            :aria-disabled="!isLessonUnlocked(moduleData, moduleLesson.id, progress, roadmapModules)"
-            @mouseenter="prefetchLesson(route.params.moduleId, moduleLesson.id)"
-            @focus="prefetchLesson(route.params.moduleId, moduleLesson.id)"
-            @click="blockLockedLessonNavigation($event, moduleLesson)"
+            :to="`/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`"
           >
             <span>{{ index + 1 }}</span>
             <strong>{{ moduleLesson.title }}</strong>
-            <small>
-              {{
-                moduleLesson.id === route.params.lessonId
-                  ? "Current"
-                  : isLessonUnlocked(moduleData, moduleLesson.id, progress, roadmapModules)
-                    ? "Open"
-                    : "Locked"
-              }}
+            <small v-if="getLessonStatus(moduleData.id, moduleLesson.id, progress) === 'Completed'">
+              Done
             </small>
           </RouterLink>
           <RouterLink
             v-if="moduleData.boss_problem"
             class="lesson-nav-link boss-link"
             :to="`/roadmap/${route.params.moduleId}/boss`"
-            @mouseenter="prefetchBossProblem(route.params.moduleId)"
-            @focus="prefetchBossProblem(route.params.moduleId)"
           >
             <span>B</span>
             <strong>{{ moduleData.boss_problem.title }}</strong>
@@ -94,29 +53,22 @@
         </div>
       </section>
 
-      <div v-if="!bossUnlocked" class="locked-boss-panel">
-        <span class="badge badge-medium">Boss Problem</span>
-        <h1>Final challenge locked</h1>
-        <p>
-          Complete every lesson in {{ moduleData?.title || "this module" }} to reveal the boss
-          problem. The prompt, schema, sample data, hints, and expected output stay hidden until
-          then.
-        </p>
-        <RouterLink
-          v-if="nextIncompleteLesson"
-          class="button button-primary"
-          :to="`/roadmap/${route.params.moduleId}/lessons/${nextIncompleteLesson.id}`"
-        >
-          Continue Lessons
-        </RouterLink>
-      </div>
-
-      <div v-else class="workspace-columns">
+      <div class="workspace-columns">
         <aside class="workspace-panel left-panel">
           <section class="boss-prompt">
             <span class="badge badge-medium">Final challenge</span>
             <h1>{{ bossProblem.title }}</h1>
             <p>{{ bossProblem.prompt }}</p>
+          </section>
+
+          <section v-if="nextIncompleteLesson" class="panel-section">
+            <p>We suggest finishing the lessons first.</p>
+            <RouterLink
+              class="button button-secondary"
+              :to="`/roadmap/${route.params.moduleId}/lessons/${nextIncompleteLesson.id}`"
+            >
+              Go to the next lesson
+            </RouterLink>
           </section>
 
           <section class="panel-section">
@@ -229,6 +181,7 @@ import ConceptBadge from "../components/ui/ConceptBadge.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
 import { useBossWorkspace } from "../composables/useBossWorkspace";
+import { getLessonStatus } from "../services/progressStorage";
 
 const {
   route,
@@ -242,18 +195,8 @@ const {
   isRunning,
   isSubmitting,
   errorMessage,
-  bossUnlocked,
   nextIncompleteLesson,
   progress,
-  roadmapModules,
-  previousLesson,
-  nextLesson,
-  nextLessonUnlocked,
-  isLessonUnlocked,
-  lessonNavTarget,
-  prefetchLesson,
-  prefetchBossProblem,
-  blockLockedLessonNavigation,
   runQuery,
   submitQuery,
 } = useBossWorkspace();
@@ -279,8 +222,7 @@ const {
 }
 
 .workspace-topbar,
-.workspace-panel,
-.locked-boss-panel {
+.workspace-panel {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -345,16 +287,6 @@ const {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-primary);
-}
-
-.lesson-nav-link.is-locked {
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.is-disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
 }
 
 .lesson-nav-link span,
@@ -427,31 +359,6 @@ const {
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-3);
-}
-
-.locked-boss-panel {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: var(--space-3);
-  min-height: 320px;
-  border-color: var(--color-warning);
-  background: var(--color-warning-soft);
-  padding: var(--space-4);
-}
-
-.locked-boss-panel h1,
-.locked-boss-panel p {
-  margin: 0;
-}
-
-.locked-boss-panel h1 {
-  color: var(--color-text);
-  font-size: var(--font-lg);
-}
-
-.locked-boss-panel p {
-  max-width: 620px;
 }
 
 .panel-section,

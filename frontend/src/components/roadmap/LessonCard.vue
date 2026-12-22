@@ -1,9 +1,7 @@
 <template>
-  <component
-    :is="locked ? 'div' : RouterLink"
+  <RouterLink
     class="lesson-row"
-    :class="{ 'is-locked': locked }"
-    v-bind="linkAttrs"
+    :to="`/roadmap/${lesson.module_id}/lessons/${lesson.id}`"
   >
     <span class="lesson-index">{{ index + 1 }}</span>
     <div class="lesson-main">
@@ -11,8 +9,9 @@
         <h3>{{ lesson.title }}</h3>
         <span class="badge">{{ lesson.estimated_minutes || 10 }} min</span>
         <span class="badge" :class="{ 'badge-easy': status === 'Completed' }">
-          {{ locked ? "Locked" : status }}
+          {{ status }}
         </span>
+        <span v-if="recommended" class="badge">Suggested next</span>
       </div>
       <p>{{ lesson.learning_objective }}</p>
       <div class="concept-list">
@@ -23,17 +22,16 @@
         />
       </div>
     </div>
-    <span class="button button-secondary">{{ locked ? "Locked" : "Start" }}</span>
-  </component>
+    <span class="button button-secondary">Start</span>
+  </RouterLink>
 </template>
 
 <script setup>
-import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 import ConceptBadge from "../ui/ConceptBadge.vue";
 
-const props = defineProps({
+defineProps({
   lesson: {
     type: Object,
     required: true,
@@ -46,23 +44,10 @@ const props = defineProps({
     type: String,
     default: "Not Started",
   },
-  locked: {
+  recommended: {
     type: Boolean,
     default: false,
   },
-});
-
-const linkAttrs = computed(() => {
-  if (props.locked) {
-    return {
-      role: "listitem",
-      "aria-disabled": "true",
-    };
-  }
-
-  return {
-    to: `/roadmap/${props.lesson.module_id}/lessons/${props.lesson.id}`,
-  };
 });
 </script>
 
@@ -81,16 +66,6 @@ const linkAttrs = computed(() => {
 .lesson-row:hover {
   border-color: var(--color-primary);
   background: var(--color-surface-muted);
-}
-
-.lesson-row.is-locked {
-  cursor: not-allowed;
-  opacity: 0.72;
-}
-
-.lesson-row.is-locked .lesson-index {
-  background: var(--color-surface-muted);
-  color: var(--color-text-muted);
 }
 
 .lesson-index {

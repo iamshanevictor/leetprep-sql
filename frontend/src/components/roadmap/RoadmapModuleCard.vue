@@ -1,7 +1,6 @@
 <template>
   <RouterLink
     class="module-row"
-    :class="{ 'is-locked': status === 'Locked' }"
     :to="`/roadmap/${module.id}`"
   >
     <span class="module-number">{{ String(module.order).padStart(2, "0") }}</span>
@@ -16,6 +15,7 @@
         >
           {{ status }}
         </span>
+        <span v-if="recommended" class="badge">Suggested next</span>
       </div>
       <p>{{ module.goal }}</p>
       <div class="concept-list">
@@ -51,6 +51,10 @@ const props = defineProps({
     type: String,
     default: "Not Started",
   },
+  recommended: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const visibleConcepts = computed(() => (props.module.concepts || []).slice(0, 4));
@@ -75,10 +79,6 @@ const buildsOnCount = computed(() => (props.module.builds_on_modules || []).leng
 .module-row:hover {
   border-color: var(--color-primary);
   background: var(--color-surface-muted);
-}
-
-.module-row.is-locked {
-  opacity: 0.72;
 }
 
 .module-number {

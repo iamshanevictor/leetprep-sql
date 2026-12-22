@@ -1,13 +1,13 @@
 <template>
-  <article class="boss-row" :class="{ 'is-locked': locked }">
+  <article class="boss-row">
     <div class="boss-main">
       <span class="badge badge-medium">Boss Problem</span>
       <h2>{{ bossProblem?.title || module?.boss_problem_title || "Final Challenge" }}</h2>
       <p>
         {{
           bossProblem
-            ? locked
-              ? "Complete every lesson in this module to reveal the final challenge."
+            ? lessonsRemaining
+              ? "Best tried after this module's lessons."
               : "Final target-style challenge for this module."
             : "Boss problem content will be added later."
         }}
@@ -25,9 +25,9 @@
       class="button button-primary"
       :to="`/roadmap/${moduleId || bossProblem.module_id}/boss`"
     >
-      {{ locked ? "Locked" : status === "Completed" ? "Review Boss" : "Start Boss" }}
+      {{ status === "Completed" ? "Review Boss" : "Start Boss" }}
     </RouterLink>
-    <span v-else class="badge">Locked</span>
+    <span v-else class="badge">Coming soon</span>
   </article>
 </template>
 
@@ -49,7 +49,7 @@ defineProps({
     type: String,
     default: "Not Started",
   },
-  locked: {
+  lessonsRemaining: {
     type: Boolean,
     default: false,
   },
@@ -71,10 +71,6 @@ defineProps({
 .boss-main {
   display: grid;
   gap: 4px;
-}
-
-.boss-row.is-locked {
-  opacity: 0.78;
 }
 
 h2,

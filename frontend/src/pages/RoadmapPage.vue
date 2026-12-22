@@ -28,7 +28,8 @@
           v-for="module in modules"
           :key="module.id"
           :module="module"
-          :status="getRoadmapModuleStatusWithModules(module, modules, progress)"
+          :status="getRoadmapModuleStatus(module, progress)"
+          :recommended="module.id === recommendedModuleId"
           @mouseenter="prefetchModule(module.id)"
           @focus="prefetchModule(module.id)"
         />
@@ -75,7 +76,8 @@ import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
 import {
   getProgressSummary,
-  getRoadmapModuleStatusWithModules,
+  getRecommendedModule,
+  getRoadmapModuleStatus,
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
@@ -91,6 +93,9 @@ const lessonCount = computed(() =>
   modules.value.reduce((total, module) => total + (module.lessons_count || 0), 0),
 );
 const progressSummary = computed(() => getProgressSummary(modules.value, progress.value));
+const recommendedModuleId = computed(
+  () => getRecommendedModule(modules.value, progress.value)?.id,
+);
 
 onMounted(async () => {
   unsubscribeProgress = subscribeProgress((nextProgress) => {

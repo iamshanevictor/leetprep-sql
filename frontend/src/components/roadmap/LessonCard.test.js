@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { RouterLinkStub, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
 import LessonCard from "./LessonCard.vue";
@@ -12,20 +12,24 @@ const lesson = {
   estimated_minutes: 15,
 };
 
-describe("LessonCard", () => {
-  it("renders locked lessons as non-navigable rows", () => {
-    const wrapper = mount(LessonCard, {
-      props: {
-        lesson,
-        index: 1,
-        status: "Not Started",
-        locked: true,
-      },
-    });
+function mountCard(props = {}) {
+  return mount(LessonCard, {
+    props: { lesson, index: 1, status: "Not Started", ...props },
+    global: { stubs: { RouterLink: RouterLinkStub } },
+  });
+}
 
-    expect(wrapper.element.tagName).toBe("DIV");
-    expect(wrapper.attributes("aria-disabled")).toBe("true");
-    expect(wrapper.text()).toContain("Locked");
-    expect(wrapper.find("a").exists()).toBe(false);
+describe("LessonCard", () => {
+  it("links to the lesson", () => {
+    const link = mountCard().findComponent(RouterLinkStub);
+
+    expect(link.props("to")).toBe(
+      "/roadmap/module_01_salary_comparison/lessons/lesson_02_join_departments",
+    );
+  });
+
+  it("marks only the recommended lesson", () => {
+    expect(mountCard().text()).not.toContain("Suggested next");
+    expect(mountCard({ recommended: true }).text()).toContain("Suggested next");
   });
 });
