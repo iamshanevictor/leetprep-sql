@@ -123,7 +123,12 @@
           </section>
 
           <section class="editor-section">
-            <SqlEditor v-model="query" :disabled="!lessonUnlocked || isRunning || isSubmitting" />
+            <SqlEditor
+              v-model="query"
+              :schema="lesson.schema"
+              :disabled="!lessonUnlocked || isRunning || isSubmitting"
+              @run="runQuery"
+            />
             <div class="actions">
               <button
                 class="button button-secondary"

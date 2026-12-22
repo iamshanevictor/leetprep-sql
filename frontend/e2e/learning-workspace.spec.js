@@ -117,7 +117,10 @@ test("roadmap opens module detail", async ({ page }) => {
   await page.goto("/roadmap");
 
   await expect(page.getByRole("heading", { name: "SQL Learning Roadmap" })).toBeVisible();
-  await page.getByRole("link", { name: /Salary Comparison by Department/ }).first().click();
+  await page
+    .getByRole("link", { name: /Salary Comparison by Department/ })
+    .first()
+    .click();
 
   await expect(page).toHaveURL(/module_01_salary_comparison/);
   await expect(page.getByRole("heading", { name: "Lessons" })).toBeVisible();
@@ -134,13 +137,103 @@ test("locked lesson rows do not navigate", async ({ page }) => {
 });
 
 test("lesson workspace shows tutorial, editor, and schema", async ({ page }) => {
-  await page.goto(
-    "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg",
-  );
+  await page.goto("/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg");
 
   await expect(
     page.getByRole("heading", { name: "Calculate Average Salary by Department" }).first(),
   ).toBeVisible();
   await expect(page.getByLabel("SQL query editor")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Schema" })).toBeVisible();
+});
+
+test.describe("SQL editor", () => {
+  const lessonPath =
+    "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
+  const suggestions = ".cm-tooltip-autocomplete";
+
+  const readEditor = (page) =>
+    page
+      .getByLabel("SQL query editor")
+      .evaluate((element) =>
+        [...element.querySelectorAll(".cm-line")]
+          .map((line) => line.textContent)
+          .join("\n"),
+      );
+
+  async function typeUntilSuggested(page, text) {
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.type(text);
+    await expect(page.locator(suggestions)).toBeVisible();
+    // Suggestions ignore keys pressed in the first moments after they open.
+    await page.waitForTimeout(150);
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto(lessonPath);
+  });
+
+  test("Enter starts a new line while a suggestion is open", async ({ page }) => {
+    await typeUntilSuggested(page, "SELECT * from");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("employees");
+
+    await expect.poll(() => readEditor(page)).toBe("SELECT * from\nemployees");
+  });
+
+  test("Tab accepts the suggestion", async ({ page }) => {
+    await typeUntilSuggested(page, "SELEC");
+    await page.keyboard.press("Tab");
+
+    await expect.poll(() => readEditor(page)).toBe("SELECT");
+  });
+
+  test("Ctrl+Enter runs the query", async ({ page }) => {
+    let sentQuery = null;
+    await page.route("**/lessons/lesson_01_group_by_avg/run", async (route) => {
+      sentQuery = route.request().postDataJSON().query;
+      await route.fulfill({ json: { result: { columns: ["answer"], rows: [[42]] } } });
+    });
+
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.type("SELECT 42 AS answer;");
+    await page.keyboard.press("Control+Enter");
+
+    await expect(page.getByRole("cell", { name: "42", exact: true })).toBeVisible();
+    expect(sentQuery).toBe("SELECT 42 AS answer;");
+  });
+
+  test("wrapped lines do not overlap", async ({ page }) => {
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.insertText(`SELECT ${"a_rather_long_column_name, ".repeat(8)}1`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("FROM employees;");
+
+    const overflowing = await page
+      .locator(".cm-line")
+      .evaluateAll(
+        (lines) =>
+          lines.filter((line) => line.scrollHeight > line.clientHeight + 1).length,
+      );
+    expect(overflowing).toBe(0);
+  });
+
+  test("editor follows the dark theme", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.reload();
+    await page.getByLabel("SQL query editor").waitFor();
+
+    const background = await page.getByLabel("SQL query editor").evaluate((element) => {
+      let node = element;
+      while (node) {
+        const color = getComputedStyle(node).backgroundColor;
+        if (color !== "rgba(0, 0, 0, 0)") {
+          return color;
+        }
+        node = node.parentElement;
+      }
+      return null;
+    });
+    expect(background).not.toBe("rgb(255, 255, 255)");
+  });
 });
