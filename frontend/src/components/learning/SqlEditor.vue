@@ -107,7 +107,7 @@ function highlightLine(line) {
   let match;
 
   while ((match = regex.exec(line)) !== null) {
-    const [fullMatch, whitespace, word, number, symbol] = match;
+    const [, whitespace, word, number, symbol] = match;
 
     if (whitespace) {
       tokens.push({ text: whitespace, class: "" });

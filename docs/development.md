@@ -38,7 +38,7 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright's end-to-end command uses Chromium and starts the Vite server. Install its browser separately with `npx playwright install chromium`. The GitHub Actions workflow runs these checks on pushes to `main` and pull requests.
+Playwright's end-to-end command uses Chromium and starts the Vite server. Install its browser separately with `npx playwright install chromium`. The GitHub Actions workflow runs these checks on pushes to `master` and pull requests.
 
 ## Learning content
 
