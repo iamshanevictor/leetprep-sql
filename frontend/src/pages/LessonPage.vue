@@ -38,7 +38,7 @@
               Previous
             </RouterLink>
             <RouterLink
-              v-if="nextLesson && nextLessonUnlocked"
+              v-if="nextLesson"
               class="button button-primary"
               :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
               @mouseenter="prefetchLesson(route.params.moduleId, nextLesson.id)"
@@ -46,14 +46,6 @@
             >
               Next Lesson
             </RouterLink>
-            <span
-              v-else-if="nextLesson"
-              class="button button-primary is-disabled"
-              aria-disabled="true"
-              title="Complete this lesson to unlock the next lesson."
-            >
-              Next Lesson
-            </span>
           </div>
         </div>
         <div class="lesson-nav-list">
@@ -61,12 +53,9 @@
             v-for="(moduleLesson, index) in moduleData.lessons"
             :key="moduleLesson.id"
             class="lesson-nav-link"
-            :class="{ 'is-locked': !isLessonUnlocked(moduleData, moduleLesson.id, progress, roadmapModules) }"
-            :to="lessonNavTarget(moduleLesson)"
-            :aria-disabled="!isLessonUnlocked(moduleData, moduleLesson.id, progress, roadmapModules)"
+            :to="`/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`"
             @mouseenter="prefetchLesson(route.params.moduleId, moduleLesson.id)"
             @focus="prefetchLesson(route.params.moduleId, moduleLesson.id)"
-            @click="blockLockedLessonNavigation($event, moduleLesson)"
           >
             <span>{{ index + 1 }}</span>
             <strong>{{ moduleLesson.title }}</strong>
@@ -109,11 +98,6 @@
         </aside>
 
         <main class="workspace-panel center-panel">
-          <section v-if="!lessonUnlocked" class="lock-banner">
-            <h2>Practice locked</h2>
-            <p>{{ lockMessage }}</p>
-          </section>
-
           <section class="practice-strip">
             <div>
               <h2>Practice</h2>
@@ -126,14 +110,14 @@
             <SqlEditor
               v-model="query"
               :schema="lesson.schema"
-              :disabled="!lessonUnlocked || isRunning || isSubmitting"
+              :disabled="isRunning || isSubmitting"
               @run="runQuery"
             />
             <div class="actions">
               <button
                 class="button button-secondary"
                 type="button"
-                :disabled="!lessonUnlocked || isRunning || isSubmitting"
+                :disabled="isRunning || isSubmitting"
                 @click="runQuery"
               >
                 {{ isRunning ? "Running..." : "Run Query" }}
@@ -141,7 +125,7 @@
               <button
                 class="button button-primary"
                 type="button"
-                :disabled="!lessonUnlocked || isRunning || isSubmitting"
+                :disabled="isRunning || isSubmitting"
                 @click="submitQuery"
               >
                 {{ isSubmitting ? "Submitting..." : "Submit Answer" }}
@@ -206,7 +190,6 @@ const {
   route,
   lesson,
   moduleData,
-  roadmapModules,
   query,
   userResult,
   expectedResult,
@@ -215,19 +198,12 @@ const {
   isRunning,
   isSubmitting,
   errorMessage,
-  progress,
   previousLesson,
   nextLesson,
-  nextLessonUnlocked,
-  lessonUnlocked,
-  lockMessage,
-  isLessonUnlocked,
   prefetchBossProblem,
   prefetchLesson,
   runQuery,
   submitQuery,
-  lessonNavTarget,
-  blockLockedLessonNavigation,
 } = useLessonWorkspace();
 </script>
 
@@ -347,16 +323,6 @@ const {
   color: var(--color-primary);
 }
 
-.lesson-nav-link.is-locked {
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.is-disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
-}
-
 .lesson-nav-link span,
 .lesson-nav-link small {
   font-weight: 850;
@@ -390,8 +356,7 @@ const {
 .panel-section,
 .editor-section,
 .result-section,
-.practice-strip,
-.lock-banner {
+.practice-strip {
   display: grid;
   gap: var(--space-2);
   border-bottom: 1px solid var(--color-border);
@@ -401,22 +366,6 @@ const {
 .panel-section:last-child,
 .result-section:last-child {
   border-bottom: 0;
-}
-
-.lock-banner {
-  border: 1px solid var(--color-warning);
-  border-radius: var(--radius-sm);
-  background: var(--color-warning-soft);
-  padding: var(--space-2);
-}
-
-.lock-banner h2,
-.lock-banner p {
-  margin: 0;
-}
-
-.lock-banner h2 {
-  font-size: var(--font-md);
 }
 
 h1,

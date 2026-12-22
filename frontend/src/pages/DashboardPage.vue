@@ -87,7 +87,7 @@
             </li>
             <li>
               <strong>Finish in order</strong>
-              <span>Complete lessons to unlock later practice and boss problems.</span>
+              <span>Lessons build on each other, but you can open any of them.</span>
             </li>
           </ol>
         </section>

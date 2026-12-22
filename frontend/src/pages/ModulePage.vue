@@ -22,9 +22,14 @@
       </aside>
 
       <main class="module-main">
-        <section v-if="!moduleUnlocked" class="card lock-notice">
-          <h2>Module locked</h2>
-          <p>Complete the previous module before practicing here. You can still preview the lesson list.</p>
+        <section v-if="earlierModule" class="card order-notice">
+          <h2>Suggested order</h2>
+          <p>
+            Modules build on each other, but you can start anywhere.
+            <RouterLink :to="`/roadmap/${earlierModule.id}`">
+              Start with {{ earlierModule.title }}
+            </RouterLink>
+          </p>
         </section>
 
         <header class="module-header card">
@@ -67,7 +72,7 @@
               :lesson="lesson"
               :index="index"
               :status="getLessonStatus(moduleData.id, lesson.id, progress)"
-              :locked="!isLessonUnlocked(moduleData, lesson.id, progress, roadmapModules)"
+              :recommended="lesson.id === recommendedLessonId"
             />
           </div>
           <EmptyState
@@ -111,7 +116,7 @@
           :module-id="moduleData.id"
           :boss-problem="moduleData.boss_problem"
           :status="getBossStatus(moduleData.id, progress)"
-          :locked="!isBossUnlocked(moduleData, progress, roadmapModules)"
+          :lessons-remaining="Boolean(recommendedLessonId)"
         />
       </aside>
     </div>
@@ -133,10 +138,9 @@ import LoadingState from "../components/ui/LoadingState.vue";
 import {
   getBossStatus,
   getLessonStatus,
-  getRoadmapModuleStatusWithModules,
-  isBossUnlocked,
-  isLessonUnlocked,
-  isRoadmapModuleUnlocked,
+  getRecommendedLesson,
+  getRecommendedModule,
+  getRoadmapModuleStatus,
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
@@ -154,13 +158,16 @@ const buildsOnModules = computed(() =>
 );
 const moduleStatus = computed(() =>
   moduleData.value
-    ? getRoadmapModuleStatusWithModules(moduleData.value, roadmapModules.value, progress.value)
+    ? getRoadmapModuleStatus(moduleData.value, progress.value)
     : "Not Started",
 );
-const moduleUnlocked = computed(() =>
-  moduleData.value
-    ? isRoadmapModuleUnlocked(moduleData.value, roadmapModules.value, progress.value)
-    : false,
+const earlierModule = computed(() => {
+  const recommended = getRecommendedModule(roadmapModules.value, progress.value);
+
+  return recommended && recommended.order < moduleData.value?.order ? recommended : null;
+});
+const recommendedLessonId = computed(
+  () => getRecommendedLesson(moduleData.value, progress.value)?.id,
 );
 const moduleProgressPercent = computed(() => {
   if (!moduleData.value) {
@@ -353,23 +360,28 @@ function formatModuleName(moduleId) {
   gap: var(--space-2);
 }
 
-.lock-notice {
-  border-color: var(--color-warning);
-  background: var(--color-warning-soft);
+.order-notice {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
-.lock-notice h2,
-.lock-notice p {
+.order-notice h2,
+.order-notice p {
   margin: 0;
 }
 
-.lock-notice h2 {
+.order-notice h2 {
   font-size: var(--font-md);
 }
 
-.lock-notice p {
+.order-notice p {
   color: var(--color-text-muted);
   font-size: var(--font-sm);
+}
+
+.order-notice a {
+  color: var(--color-primary);
+  font-weight: 800;
 }
 
 .builds-on-panel ul {

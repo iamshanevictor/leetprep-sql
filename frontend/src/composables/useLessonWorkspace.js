@@ -1,10 +1,9 @@
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 import {
   fetchLesson,
   fetchModule,
-  fetchRoadmap,
   prefetchBossProblem,
   prefetchLesson,
   runLessonQuery,
@@ -13,19 +12,15 @@ import {
 import {
   getDraftQuery,
   getLessonKey,
-  isLessonUnlocked,
-  loadProgress,
   markLessonComplete,
   saveDraftQuery,
   setLastVisited,
-  subscribeProgress,
 } from "../services/progressStorage";
 
 export function useLessonWorkspace() {
   const route = useRoute();
   const lesson = ref(null);
   const moduleData = ref(null);
-  const roadmapModules = ref([]);
   const query = ref("");
   const userResult = ref(null);
   const expectedResult = ref(null);
@@ -34,8 +29,6 @@ export function useLessonWorkspace() {
   const isRunning = ref(false);
   const isSubmitting = ref(false);
   const errorMessage = ref("");
-  const progress = ref(loadProgress());
-  let unsubscribeProgress = null;
 
   const contentKey = computed(() =>
     getLessonKey(route.params.moduleId, route.params.lessonId),
@@ -62,50 +55,7 @@ export function useLessonWorkspace() {
 
     return moduleData.value.lessons[currentLessonIndex.value + 1];
   });
-  const nextLessonUnlocked = computed(() =>
-    nextLesson.value
-      ? isLessonUnlocked(
-          moduleData.value,
-          nextLesson.value.id,
-          progress.value,
-          roadmapModules.value,
-        )
-      : false,
-  );
-  const lessonUnlocked = computed(() =>
-    moduleData.value
-      ? isLessonUnlocked(
-          moduleData.value,
-          route.params.lessonId,
-          progress.value,
-          roadmapModules.value,
-        )
-      : false,
-  );
-  const lockMessage = computed(() => {
-    if (!moduleData.value) {
-      return "Loading lesson requirements...";
-    }
-
-    if (currentLessonIndex.value > 0) {
-      const previous = moduleData.value.lessons[currentLessonIndex.value - 1];
-      return `Complete the previous lesson first: ${previous.title}.`;
-    }
-
-    return "Complete the previous module before practicing this lesson.";
-  });
-
-  onMounted(async () => {
-    unsubscribeProgress = subscribeProgress((nextProgress) => {
-      progress.value = nextProgress;
-    });
-    await loadRoadmapContext();
-    await loadModuleContext();
-  });
-
-  onUnmounted(() => {
-    unsubscribeProgress?.();
-  });
+  onMounted(loadModuleContext);
 
   watch(
     () => [route.params.moduleId, route.params.lessonId],
@@ -115,13 +65,7 @@ export function useLessonWorkspace() {
     { immediate: true },
   );
 
-  watch(
-    () => route.params.moduleId,
-    async () => {
-      await loadRoadmapContext();
-      await loadModuleContext();
-    },
-  );
+  watch(() => route.params.moduleId, loadModuleContext);
 
   watch(query, (nextQuery) => {
     saveDraftQuery(contentKey.value, nextQuery);
@@ -133,15 +77,6 @@ export function useLessonWorkspace() {
       moduleData.value = data.module;
     } catch {
       moduleData.value = null;
-    }
-  }
-
-  async function loadRoadmapContext() {
-    try {
-      const roadmap = await fetchRoadmap();
-      roadmapModules.value = roadmap.modules || [];
-    } catch {
-      roadmapModules.value = [];
     }
   }
 
@@ -171,10 +106,6 @@ export function useLessonWorkspace() {
   }
 
   async function runQuery() {
-    if (!lessonUnlocked.value) {
-      return;
-    }
-
     isRunning.value = true;
     expectedResult.value = null;
     feedback.value = { status: "neutral", message: "Running your query..." };
@@ -202,10 +133,6 @@ export function useLessonWorkspace() {
   }
 
   async function submitQuery() {
-    if (!lessonUnlocked.value) {
-      return;
-    }
-
     isSubmitting.value = true;
     feedback.value = { status: "neutral", message: "Checking your answer..." };
 
@@ -238,29 +165,10 @@ export function useLessonWorkspace() {
     }
   }
 
-  function lessonNavTarget(moduleLesson) {
-    if (
-      isLessonUnlocked(moduleData.value, moduleLesson.id, progress.value, roadmapModules.value)
-    ) {
-      return `/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`;
-    }
-
-    return route.fullPath;
-  }
-
-  function blockLockedLessonNavigation(event, moduleLesson) {
-    if (
-      !isLessonUnlocked(moduleData.value, moduleLesson.id, progress.value, roadmapModules.value)
-    ) {
-      event.preventDefault();
-    }
-  }
-
   return {
     route,
     lesson,
     moduleData,
-    roadmapModules,
     query,
     userResult,
     expectedResult,
@@ -269,18 +177,11 @@ export function useLessonWorkspace() {
     isRunning,
     isSubmitting,
     errorMessage,
-    progress,
     previousLesson,
     nextLesson,
-    nextLessonUnlocked,
-    lessonUnlocked,
-    lockMessage,
-    isLessonUnlocked,
     prefetchBossProblem,
     prefetchLesson,
     runQuery,
     submitQuery,
-    lessonNavTarget,
-    blockLockedLessonNavigation,
   };
 }

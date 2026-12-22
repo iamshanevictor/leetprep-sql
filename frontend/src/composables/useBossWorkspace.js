@@ -4,15 +4,13 @@ import { useRoute } from "vue-router";
 import {
   fetchBossProblem,
   fetchModule,
-  fetchRoadmap,
   runBossQuery,
   submitBossQuery,
 } from "../api/roadmap";
 import {
   getBossKey,
   getDraftQuery,
-  isBossUnlocked,
-  isLessonUnlocked,
+  getRecommendedLesson,
   loadProgress,
   markBossComplete,
   saveDraftQuery,
@@ -24,7 +22,6 @@ export function useBossWorkspace() {
   const route = useRoute();
   const bossProblem = ref(null);
   const moduleData = ref(null);
-  const roadmapModules = ref([]);
   const query = ref("");
   const userResult = ref(null);
   const expectedResult = ref(null);
@@ -37,15 +34,8 @@ export function useBossWorkspace() {
   let unsubscribeProgress = null;
 
   const contentKey = computed(() => getBossKey(route.params.moduleId));
-  const bossUnlocked = computed(() =>
-    moduleData.value
-      ? isBossUnlocked(moduleData.value, progress.value, roadmapModules.value)
-      : false,
-  );
   const nextIncompleteLesson = computed(() =>
-    (moduleData.value?.lessons || []).find(
-      (lesson) => !progress.value.completedLessons[`${route.params.moduleId}/${lesson.id}`],
-    ),
+    getRecommendedLesson(moduleData.value, progress.value),
   );
 
   onMounted(async () => {
@@ -67,7 +57,7 @@ export function useBossWorkspace() {
   );
 
   watch(query, (nextQuery) => {
-    if (bossUnlocked.value) {
+    if (bossProblem.value) {
       saveDraftQuery(contentKey.value, nextQuery);
     }
   });
@@ -82,18 +72,11 @@ export function useBossWorkspace() {
     feedback.value = { status: "neutral", message: "" };
 
     try {
-      const [roadmap, moduleResponse] = await Promise.all([
-        fetchRoadmap(),
+      const [moduleResponse, data] = await Promise.all([
         fetchModule(route.params.moduleId),
+        fetchBossProblem(route.params.moduleId),
       ]);
-      roadmapModules.value = roadmap.modules || [];
       moduleData.value = moduleResponse.module;
-
-      if (!bossUnlocked.value) {
-        return;
-      }
-
-      const data = await fetchBossProblem(route.params.moduleId);
       bossProblem.value = data.boss_problem;
       query.value = getDraftQuery(contentKey.value);
       setLastVisited({
@@ -110,10 +93,6 @@ export function useBossWorkspace() {
   }
 
   async function runQuery() {
-    if (!bossUnlocked.value) {
-      return;
-    }
-
     isRunning.value = true;
     expectedResult.value = null;
     feedback.value = { status: "neutral", message: "Running your query..." };
@@ -137,10 +116,6 @@ export function useBossWorkspace() {
   }
 
   async function submitQuery() {
-    if (!bossUnlocked.value) {
-      return;
-    }
-
     isSubmitting.value = true;
     feedback.value = { status: "neutral", message: "Checking your answer..." };
 
@@ -168,70 +143,6 @@ export function useBossWorkspace() {
     }
   }
 
-  // --- Lesson navigation helpers (used by BossProblemPage) ---
-  function getModuleLessonUnlocked(module, lessonId) {
-    // isLessonUnlocked lives in progressStorage, but useBossWorkspace doesn't currently import it.
-    // To keep this function safe, only compute when module is present.
-    return module
-      ? isLessonUnlocked(module, lessonId, progress.value, roadmapModules.value)
-      : false;
-  }
-
-  const currentLessonIndex = computed(() =>
-    (moduleData.value?.lessons || []).findIndex(
-      (l) => l.id === route.params.lessonId,
-    ),
-  );
-
-  const previousLesson = computed(() => {
-    if (!moduleData.value?.lessons) return null;
-    if (currentLessonIndex.value <= 0) return null;
-    return moduleData.value.lessons[currentLessonIndex.value - 1];
-  });
-
-  const nextLesson = computed(() => {
-    if (!moduleData.value?.lessons) return null;
-    if (
-      currentLessonIndex.value < 0 ||
-      currentLessonIndex.value >= moduleData.value.lessons.length - 1
-    ) {
-      return null;
-    }
-    return moduleData.value.lessons[currentLessonIndex.value + 1];
-  });
-
-  const nextLessonUnlocked = computed(() =>
-    nextLesson.value
-      ? getModuleLessonUnlocked(moduleData.value, nextLesson.value.id)
-      : false,
-  );
-
-  function isLessonUnlockedFn(module, lessonId) {
-    return getModuleLessonUnlocked(module, lessonId);
-  }
-
-  function lessonNavTarget(moduleLesson) {
-    return getModuleLessonUnlocked(moduleData.value, moduleLesson.id)
-      ? `/roadmap/${route.params.moduleId}/lessons/${moduleLesson.id}`
-      : route.fullPath;
-  }
-
-  function blockLockedLessonNavigation(event, moduleLesson) {
-    if (!getModuleLessonUnlocked(moduleData.value, moduleLesson.id)) {
-      event.preventDefault();
-    }
-  }
-
-  // prefetch / navigation: reuse roadmap API helpers if they exist
-  async function prefetchLesson() {
-    // Best-effort prefetch; boss page doesn't currently rely on it for correctness.
-  }
-
-  async function prefetchBossProblem() {
-    // No-op prefetch; handled by normal fetch when navigating.
-  }
-
-
   return {
     route,
     bossProblem,
@@ -244,18 +155,8 @@ export function useBossWorkspace() {
     isRunning,
     isSubmitting,
     errorMessage,
-    bossUnlocked,
     nextIncompleteLesson,
     progress,
-    roadmapModules,
-    previousLesson,
-    nextLesson,
-    nextLessonUnlocked,
-    isLessonUnlocked: isLessonUnlockedFn,
-    lessonNavTarget,
-    prefetchLesson,
-    prefetchBossProblem,
-    blockLockedLessonNavigation,
     runQuery,
     submitQuery,
   };

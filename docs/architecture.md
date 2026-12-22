@@ -8,7 +8,7 @@ LeetPrep-SQL has a Vue single-page frontend (`frontend/src/`) and a Flask API (`
 2. A lesson or boss workspace fetches its authored schema, seed data, and prompt. The API computes the expected result for display and keeps the expected query and solution explanation on the server.
 3. A learner runs or submits a query. The backend uses DuckDB's parser to require exactly one `SELECT` statement, creates an in-memory DuckDB database with that content's tables and seed rows, and executes the query.
 4. Submission grading compares result columns and rows with the expected query's output. Row order is checked when the content's `order_matters` setting requires it.
-5. The frontend stores completed lessons, completed boss problems, draft queries, and visit data in browser local storage. Lessons and modules unlock in sequence; a boss problem unlocks after its module's lessons are complete. Unlock checks are frontend behavior; the API routes do not enforce progress prerequisites.
+5. The frontend stores completed lessons, completed boss problems, draft queries, and visit data in browser local storage. Nothing is locked: every lesson and boss problem can be opened at any time. The frontend only suggests the first unfinished module and lesson.
 
 Query length, returned row count, execution time, and DuckDB memory are limited by settings in `backend/app/services/sql_runner.py`.
 

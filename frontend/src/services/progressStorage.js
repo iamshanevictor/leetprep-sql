@@ -97,14 +97,6 @@ export function getModuleStatus(module, progress = loadProgress()) {
 }
 
 export function getRoadmapModuleStatus(module, progress = loadProgress()) {
-  return getRoadmapModuleStatusWithModules(module, [], progress);
-}
-
-export function getRoadmapModuleStatusWithModules(module, modules = [], progress = loadProgress()) {
-  if (!isRoadmapModuleUnlocked(module, modules, progress)) {
-    return "Locked";
-  }
-
   const lessonCount = module?.lessons_count || 0;
   const completedLessons = Object.keys(progress.completedLessons).filter((key) =>
     key.startsWith(`${module.id}/`),
@@ -126,57 +118,20 @@ export function getRoadmapModuleStatusWithModules(module, modules = [], progress
   return "Not Started";
 }
 
-export function isRoadmapModuleUnlocked(module, modules = [], progress = loadProgress()) {
-  if (!module) {
-    return false;
-  }
-
+// Lessons and modules are never locked. These only pick what to suggest next.
+export function getRecommendedModule(modules = [], progress = loadProgress()) {
   const sortedModules = [...modules].sort((first, second) => {
     return (first.order || 0) - (second.order || 0);
   });
 
-  if (!sortedModules.length) {
-    return (module.order || 1) <= 1;
-  }
-
-  const moduleIndex = sortedModules.findIndex((item) => item.id === module.id);
-
-  if (moduleIndex === -1) {
-    return (module.order || 1) <= 1;
-  }
-
-  if (moduleIndex === 0) {
-    return true;
-  }
-
-  const previousModule = sortedModules[moduleIndex - 1];
-  return isRoadmapModuleComplete(previousModule, progress);
+  return sortedModules.find((module) => !isRoadmapModuleComplete(module, progress)) || null;
 }
 
-export function isLessonUnlocked(module, lessonId, progress = loadProgress(), modules = []) {
-  if (!module || !isRoadmapModuleUnlocked(module, modules, progress)) {
-    return false;
-  }
-
-  const lessons = module.lessons || [];
-  const lessonIndex = lessons.findIndex((lesson) => lesson.id === lessonId);
-
-  if (lessonIndex <= 0) {
-    return lessonIndex === 0;
-  }
-
-  const previousLesson = lessons[lessonIndex - 1];
-  return Boolean(progress.completedLessons[getLessonKey(module.id, previousLesson.id)]);
-}
-
-export function isBossUnlocked(module, progress = loadProgress(), modules = []) {
-  if (!module || !isRoadmapModuleUnlocked(module, modules, progress)) {
-    return false;
-  }
-
-  const lessons = module.lessons || [];
-  return lessons.length > 0 && lessons.every((lesson) =>
-    Boolean(progress.completedLessons[getLessonKey(module.id, lesson.id)]),
+export function getRecommendedLesson(module, progress = loadProgress()) {
+  return (
+    (module?.lessons || []).find(
+      (lesson) => !progress.completedLessons[getLessonKey(module.id, lesson.id)],
+    ) || null
   );
 }
 

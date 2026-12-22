@@ -11,6 +11,16 @@ const moduleOne = {
   boss_problem_title: "Compare Department Average Salary vs Company Average",
 };
 
+const moduleTwo = {
+  id: "module_02_quiet_students",
+  title: "Quiet Students in Exams",
+  goal: "Learn subqueries and exclusion.",
+  order: 2,
+  difficulty: "Intermediate",
+  concepts: ["MIN", "MAX"],
+  lessons_count: 1,
+};
+
 const moduleOneDetail = {
   ...moduleOne,
   lessons: [
@@ -92,7 +102,7 @@ test.beforeEach(async ({ page }) => {
       json: {
         title: "Roadmap to Advanced SQL Interview Problems",
         description: "Mock roadmap",
-        modules: [moduleOne],
+        modules: [moduleOne, moduleTwo],
       },
     });
   });
@@ -107,6 +117,45 @@ test.beforeEach(async ({ page }) => {
       await route.fulfill({ json: { lesson: lessonOne } });
     },
   );
+
+  await page.route(
+    "**/api/modules/module_01_salary_comparison/lessons/lesson_02_join_departments",
+    async (route) => {
+      await route.fulfill({
+        json: {
+          lesson: {
+            ...lessonOne,
+            id: "lesson_02_join_departments",
+            title: "Join Employees to Departments",
+          },
+        },
+      });
+    },
+  );
+
+  await page.route("**/api/modules/module_01_salary_comparison/boss", async (route) => {
+    await route.fulfill({
+      json: {
+        boss_problem: {
+          ...moduleOneDetail.boss_problem,
+          prompt: "Compare each department with the company.",
+          concepts: ["CTE"],
+          prerequisites: [],
+          schema: lessonOne.schema,
+          seed_data: lessonOne.seed_data,
+          expected_result: lessonOne.expected_result,
+          hints: ["Start with the company average."],
+          common_mistakes: [],
+        },
+      },
+    });
+  });
+
+  await page.route("**/api/modules/module_02_quiet_students", async (route) => {
+    await route.fulfill({
+      json: { module: { ...moduleTwo, lessons: [], boss_problem: null } },
+    });
+  });
 
   await page.route("**/api/problems", async (route) => {
     await route.fulfill({ json: { problems: [] } });
@@ -126,14 +175,66 @@ test("roadmap opens module detail", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Lessons" })).toBeVisible();
 });
 
-test("locked lesson rows do not navigate", async ({ page }) => {
-  await page.goto("/roadmap/module_01_salary_comparison");
+test.describe("open lesson order", () => {
+  const modulePath = "/roadmap/module_01_salary_comparison";
 
-  await expect(page.getByText("Join Employees to Departments")).toBeVisible();
-  await page.getByText("Join Employees to Departments").click();
+  test("any lesson opens from the module page", async ({ page }) => {
+    await page.goto(modulePath);
 
-  await expect(page).toHaveURL(/module_01_salary_comparison$/);
-  await expect(page.getByText("Locked").first()).toBeVisible();
+    await page.getByRole("link", { name: /Join Employees to Departments/ }).click();
+
+    await expect(page).toHaveURL(/lesson_02_join_departments$/);
+    await expect(page.getByRole("button", { name: "Run Query" })).toBeEnabled();
+  });
+
+  test("module page suggests the first unfinished lesson", async ({ page }) => {
+    await page.goto(modulePath);
+
+    await expect(
+      page.getByRole("link", { name: /Calculate Average Salary by Department/ }),
+    ).toContainText("Suggested next");
+    await expect(
+      page.getByRole("link", { name: /Join Employees to Departments/ }),
+    ).not.toContainText("Suggested next");
+  });
+
+  test("lesson navigator only highlights the current lesson", async ({ page }) => {
+    await page.goto(`${modulePath}/lessons/lesson_01_group_by_avg`);
+
+    const otherLesson = page.getByRole("link", { name: /Join Employees to Departments/ });
+    await expect(otherLesson).toHaveAttribute("href", /lesson_02_join_departments$/);
+    await expect(otherLesson).not.toHaveClass(/router-link-active/);
+    await expect(page.getByRole("link", { name: "Next Lesson" })).toBeVisible();
+  });
+
+  test("boss problem opens before the lessons are finished", async ({ page }) => {
+    await page.goto(`${modulePath}/boss`);
+
+    await expect(page.getByText("Compare each department with the company.")).toBeVisible();
+    await expect(page.getByLabel("SQL query editor")).toBeEnabled();
+    await expect(page.getByText("We suggest finishing the lessons first.")).toBeVisible();
+  });
+
+  test("roadmap suggests a module without locking the rest", async ({ page }) => {
+    await page.goto("/roadmap");
+
+    await expect(
+      page.locator("a.module-row", { hasText: "Salary Comparison by Department" }),
+    ).toContainText("Suggested next");
+    await expect(
+      page.locator("a.module-row", { hasText: "Quiet Students in Exams" }),
+    ).toContainText("Not Started");
+    await expect(page.getByText("Locked")).toHaveCount(0);
+  });
+
+  test("a later module points to the suggested one", async ({ page }) => {
+    await page.goto("/roadmap/module_02_quiet_students");
+
+    await expect(page.getByRole("heading", { name: "Suggested order" })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Start with Salary Comparison by Department" }),
+    ).toBeVisible();
+  });
 });
 
 test("lesson workspace shows tutorial, editor, and schema", async ({ page }) => {
