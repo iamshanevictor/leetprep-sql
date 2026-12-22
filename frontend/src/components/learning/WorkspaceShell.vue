@@ -52,6 +52,14 @@
           <div>
             <h2>{{ taskLabel }}</h2>
             <p>{{ prompt }}</p>
+            <div v-if="requiredColumns.length" class="required-columns">
+              <span id="required-columns-label">Columns to return, in order</span>
+              <ol aria-labelledby="required-columns-label">
+                <li v-for="column in requiredColumns" :key="column">
+                  <code>{{ column }}</code>
+                </li>
+              </ol>
+            </div>
           </div>
           <span v-if="orderMatters !== null" class="badge">
             {{ orderMatters ? "Row order matters" : "Any row order" }}
@@ -261,6 +269,8 @@ const resultTabs = [
   { id: "expected", label: "Expected output" },
 ];
 
+// Grading compares column names and their order, so the task states both.
+const requiredColumns = computed(() => props.sampleResult?.columns || []);
 const busy = computed(() => props.isRunning || props.isSubmitting);
 const hasFeedback = computed(
   () => props.feedback.status !== "neutral" || Boolean(props.feedback.message),
@@ -367,6 +377,33 @@ function showResults() {
 .task p {
   margin: 2px 0 0;
   font-size: 15px;
+}
+
+.required-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.required-columns ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.required-columns code {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  padding: 2px 6px;
 }
 
 .task .badge {
