@@ -1,8 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 
-import DashboardPage from "../pages/DashboardPage.vue";
-import ModulePage from "../pages/ModulePage.vue";
-import RoadmapPage from "../pages/RoadmapPage.vue";
+import TopicsPage from "../pages/TopicsPage.vue";
 
 // The workspaces carry the SQL editor, so they load only when first opened.
 const LessonPage = () => import("../pages/LessonPage.vue");
@@ -11,18 +9,17 @@ const BossProblemPage = () => import("../pages/BossProblemPage.vue");
 const routes = [
   {
     path: "/",
-    name: "dashboard",
-    component: DashboardPage,
+    name: "topics",
+    component: TopicsPage,
   },
   {
     path: "/roadmap",
-    name: "roadmap",
-    component: RoadmapPage,
+    redirect: "/",
   },
   {
     path: "/roadmap/:moduleId",
     name: "roadmap-module",
-    component: ModulePage,
+    component: TopicsPage,
   },
   {
     path: "/roadmap/:moduleId/lessons/:lessonId",

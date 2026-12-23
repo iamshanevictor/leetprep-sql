@@ -68,7 +68,7 @@ table {
 th,
 td {
   border-bottom: 1px solid var(--color-border);
-  padding: 8px 16px 8px 0;
+  padding: 4px 16px 4px 0;
   text-align: left;
   white-space: nowrap;
 }
@@ -78,7 +78,7 @@ th {
   top: 0;
   z-index: 1;
   border-bottom-color: var(--color-text);
-  background: var(--color-bg);
+  background: var(--table-head-bg, var(--color-bg));
   color: var(--color-text-muted);
   font-weight: 500;
 }

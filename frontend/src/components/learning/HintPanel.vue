@@ -1,60 +1,38 @@
 <template>
-  <p v-if="!hints.length" class="muted">There are no hints for this one.</p>
-  <template v-else>
-    <p class="muted">
-      Reveal one hint at a time, so you only take as much help as you need.
-    </p>
-    <ol aria-live="polite">
-      <li v-for="(hint, index) in hints.slice(0, shown)" :key="hint">
-        <strong>Hint {{ index + 1 }}</strong>
-        {{ hint }}
-      </li>
+  <div v-if="hints.length" class="hints">
+    <ol v-if="shown" aria-live="polite">
+      <li v-for="hint in hints.slice(0, shown)" :key="hint">{{ hint }}</li>
     </ol>
-    <button v-if="shown < hints.length" class="button" type="button" @click="shown += 1">
-      Show next hint
+    <button v-if="shown < hints.length" class="link-button" type="button" @click="shown += 1">
+      {{ shown ? "Show another hint" : "Show a hint" }}
     </button>
-  </template>
+  </div>
 </template>
 
 <script setup>
 import { ref } from "vue";
 
-defineProps({
+const props = defineProps({
   hints: {
     type: Array,
     default: () => [],
   },
 });
 
-const shown = ref(1);
+const shown = ref(0);
+
+function revealNext() {
+  shown.value = Math.min(shown.value + 1, props.hints.length);
+}
+
+defineExpose({ revealNext });
 </script>
 
 <style scoped>
-p {
-  margin: 0;
-}
-
 ol {
   display: grid;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li {
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-4);
-}
-
-strong {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-  font-weight: 500;
-}
-
-.button {
-  justify-self: start;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding-left: 20px;
 }
 </style>

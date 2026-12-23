@@ -39,13 +39,6 @@ export function useLessonWorkspace() {
       (moduleLesson) => moduleLesson.id === route.params.lessonId,
     ),
   );
-  const previousLesson = computed(() => {
-    if (currentLessonIndex.value <= 0) {
-      return null;
-    }
-
-    return moduleData.value.lessons[currentLessonIndex.value - 1];
-  });
   const nextLesson = computed(() => {
     if (
       currentLessonIndex.value < 0 ||
@@ -187,7 +180,6 @@ export function useLessonWorkspace() {
     isRunning,
     isSubmitting,
     errorMessage,
-    previousLesson,
     nextLesson,
     prefetchBossProblem,
     prefetchLesson,

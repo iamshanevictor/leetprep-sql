@@ -8,65 +8,41 @@
       label="Workspace view"
     />
 
-    <section id="view-panel-material" class="material" :aria-label="`${materialLabel} material`">
-      <TabBar
-        v-model="materialTab"
-        :tabs="materialTabs"
-        id-prefix="material"
-        label="Reference"
-      />
-      <div class="material-body">
-        <div
-          v-show="materialTab === 'main'"
-          id="material-panel-main"
-          class="material-panel"
-          role="tabpanel"
-          aria-labelledby="material-tab-main"
-        >
-          <slot name="material" />
+    <section
+      id="view-panel-material"
+      class="material"
+      :class="{ 'task-first': taskFirst }"
+      :aria-label="`${materialLabel} material`"
+    >
+      <div class="reading">
+        <slot name="material" :run-example="runExample" :busy="busy" />
+      </div>
+
+      <div class="task">
+        <h2>{{ taskLabel }}</h2>
+        <p class="prompt">{{ prompt }}</p>
+        <div class="task-details">
+          <template v-if="requiredColumns.length">
+            <span id="required-columns-label" class="visually-hidden">
+              Columns to return, in order
+            </span>
+            <span aria-hidden="true">Return, in order</span>
+            <ol aria-labelledby="required-columns-label">
+              <li v-for="column in requiredColumns" :key="column">
+                <code>{{ column }}</code>
+              </li>
+            </ol>
+          </template>
+          <span v-if="orderMatters !== null">
+            {{ orderMatters ? "Row order matters." : "Rows in any order." }}
+          </span>
         </div>
-        <div
-          v-show="materialTab === 'data'"
-          id="material-panel-data"
-          class="material-panel"
-          role="tabpanel"
-          aria-labelledby="material-tab-data"
-        >
-          <TableReference :schema="schema" :seed-data="seedData" />
-        </div>
-        <div
-          v-show="materialTab === 'hints'"
-          id="material-panel-hints"
-          class="material-panel"
-          role="tabpanel"
-          aria-labelledby="material-tab-hints"
-        >
-          <HintPanel :hints="hints" />
-        </div>
+        <HintPanel ref="hintPanel" :hints="hints" />
       </div>
     </section>
 
     <div class="practice-column">
       <section id="view-panel-code" class="practice" aria-label="Practice">
-        <header class="task">
-          <h2 :class="{ 'is-long': prompt.length > 120 }">{{ prompt }}</h2>
-          <div class="task-details">
-            <template v-if="requiredColumns.length">
-              <span id="required-columns-label" class="visually-hidden">
-                Columns to return, in order
-              </span>
-              <span aria-hidden="true">Return, in order</span>
-              <ol aria-labelledby="required-columns-label">
-                <li v-for="column in requiredColumns" :key="column">
-                  <code>{{ column }}</code>
-                </li>
-              </ol>
-            </template>
-            <span v-if="orderMatters !== null">
-              {{ orderMatters ? "Row order matters." : "Rows in any order." }}
-            </span>
-          </div>
-        </header>
         <SqlEditor
           ref="editor"
           :model-value="query"
@@ -103,7 +79,7 @@
             v-if="hints.length"
             class="button button-quiet hint-button"
             type="button"
-            @click="showHints"
+            @click="showHint"
           >
             Hint
           </button>
@@ -131,18 +107,27 @@
             :disabled="busy"
             @click="submit"
           >
-            {{ isSubmitting ? "Submitting..." : "Submit" }}
+            {{ isSubmitting ? "Checking..." : "Check answer" }}
           </button>
         </div>
       </div>
 
-      <section id="view-panel-results" class="results" aria-label="Results">
+      <section id="view-panel-results" class="results" aria-label="Tables and results">
         <TabBar
           v-model="resultTab"
           :tabs="resultTabs"
           id-prefix="result"
-          label="Results"
+          label="Tables and results"
         />
+        <div
+          v-show="resultTab === 'table'"
+          id="result-panel-table"
+          class="result-panel"
+          role="tabpanel"
+          aria-labelledby="result-tab-table"
+        >
+          <TableReference :schema="schema" :seed-data="seedData" />
+        </div>
         <div
           v-show="resultTab === 'yours'"
           id="result-panel-yours"
@@ -196,7 +181,12 @@ const props = defineProps({
   },
   taskLabel: {
     type: String,
-    default: "Practice task",
+    default: "Your turn",
+  },
+  // A challenge is read task first; a lesson is read before its task.
+  taskFirst: {
+    type: Boolean,
+    default: false,
   },
   successLabel: {
     type: String,
@@ -262,45 +252,35 @@ const emit = defineEmits(["update:query", "run", "submit", "reset"]);
 const keywords = ["SELECT", "FROM", "WHERE", "JOIN", "GROUP BY"];
 const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.userAgent || "");
 const editor = ref(null);
-// Phones show one of material, code and results; wider screens show them all.
+const hintPanel = ref(null);
+// Phones show one of material, data, code and results; wider screens show them all.
 const view = ref("material");
-const materialTab = ref("main");
-const resultTab = ref("yours");
+const resultTab = ref("table");
 
 const viewTabs = computed(() => [
-  { id: "lesson", label: props.materialLabel, controls: "view-panel-material" },
-  { id: "data", label: "Data", controls: "view-panel-material" },
+  { id: "material", label: props.materialLabel, controls: "view-panel-material" },
+  { id: "data", label: "Data", controls: "view-panel-results" },
   { id: "code", label: "Code" },
   { id: "results", label: "Result" },
 ]);
-// On phones the data has its own view, though it lives in the material panel.
+// On phones the tables have their own view, though they share a panel with results.
 const phoneView = computed({
-  get() {
-    if (view.value !== "material") {
-      return view.value;
-    }
-
-    return materialTab.value === "data" ? "data" : "lesson";
-  },
+  get: () => view.value,
   set(id) {
-    if (id === "lesson" || id === "data") {
-      view.value = "material";
-      materialTab.value = id === "data" ? "data" : "main";
-      return;
+    if (id === "data") {
+      resultTab.value = "table";
+    } else if (id === "results" && resultTab.value === "table") {
+      resultTab.value = "yours";
     }
 
     view.value = id;
   },
 });
-const materialTabs = computed(() => [
-  { id: "main", label: props.materialLabel },
-  { id: "data", label: "Data" },
-  { id: "hints", label: "Hints" },
-]);
-const resultTabs = [
-  { id: "yours", label: "Your result" },
+const resultTabs = computed(() => [
+  { id: "table", label: props.schema.length > 1 ? "Tables" : "Table" },
+  { id: "yours", label: "Result" },
   { id: "expected", label: "Expected" },
-];
+]);
 
 // Grading compares column names and their order, so the task states both.
 const requiredColumns = computed(() => props.sampleResult?.columns || []);
@@ -314,6 +294,12 @@ function run() {
   emit("run");
 }
 
+// Replaces the draft, which Ctrl+Z brings back.
+function runExample(query) {
+  emit("update:query", query);
+  run();
+}
+
 function submit() {
   showResults();
   emit("submit");
@@ -324,9 +310,13 @@ function reset() {
   emit("reset");
 }
 
-function showHints() {
-  view.value = "material";
-  materialTab.value = "hints";
+// The task and its hints sit above the editor in the phone's code view.
+function showHint() {
+  if (view.value !== "material") {
+    view.value = "code";
+  }
+
+  hintPanel.value.revealNext();
 }
 
 function showResults() {
@@ -339,9 +329,10 @@ function showResults() {
 .workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(320px, 440px) minmax(0, 1fr);
+  grid-template-columns: minmax(340px, 4fr) minmax(440px, 5fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  line-height: 1.5;
 }
 
 .view-tabs,
@@ -350,63 +341,52 @@ function showResults() {
   display: none;
 }
 
-.material,
-.results {
+.material {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.material {
-  overflow: hidden;
+  min-height: 0;
   border-right: 1px solid var(--color-border);
 }
 
-.material > .tab-bar {
-  padding: var(--space-2) 32px 0;
-}
-
-.material-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 28px 32px 40px;
-}
-
-.material-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-}
-
-.practice-column {
+/* The explanation scrolls; the task under it stays in sight. */
+.reading {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  min-width: 0;
+  gap: var(--space-3);
   min-height: 0;
   overflow-y: auto;
-}
-
-.practice {
-  flex: none;
-  min-width: 0;
+  padding: var(--space-4) 20px;
 }
 
 .task {
-  padding: 28px 40px 20px;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 55%;
+  overflow-y: auto;
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-3) 20px var(--space-4);
+}
+
+.task-first .task {
+  order: -1;
+  border-top: 0;
+  border-bottom: 1px solid var(--color-border);
 }
 
 .task h2 {
   margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 400;
-  line-height: 1.4;
+  font-size: var(--font-base);
+  font-weight: 600;
 }
 
-/* Boss prompts run to a paragraph, which is too much to read at headline size. */
-.task h2.is-long {
-  font-size: var(--font-md);
-  line-height: 1.6;
+.prompt {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--font-reading);
 }
 
 .task-details {
@@ -414,7 +394,6 @@ function showResults() {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--font-sm);
 }
@@ -444,14 +423,29 @@ function showResults() {
   white-space: nowrap;
 }
 
+.practice-column {
+  --table-head-bg: var(--color-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--color-surface-muted);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.practice {
+  flex: none;
+  min-width: 0;
+}
+
 .practice-actions {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  padding: var(--space-3) 40px;
 }
 
 .editor-help {
@@ -461,9 +455,8 @@ function showResults() {
 .editor-help summary {
   display: grid;
   place-items: center;
-  width: var(--target-size);
-  height: var(--target-size);
-  margin-left: -16px;
+  width: var(--control-size);
+  height: var(--control-size);
   color: var(--color-text-muted);
   cursor: pointer;
   list-style: none;
@@ -476,7 +469,7 @@ function showResults() {
 .editor-help p {
   position: absolute;
   top: 100%;
-  left: -16px;
+  left: 0;
   z-index: 5;
   width: max-content;
   max-width: 320px;
@@ -497,20 +490,35 @@ function showResults() {
 }
 
 .results {
-  flex: 1 0 auto;
-  min-height: 220px;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 140px;
 }
 
 .results > .tab-bar {
-  padding: var(--space-2) 40px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.results > .tab-bar :deep(button) {
+  min-height: var(--control-size);
+  font-size: var(--font-sm);
 }
 
 .result-panel {
   display: grid;
+  flex: 1 1 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-4);
-  padding: var(--space-4) 40px 32px;
+  gap: var(--space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3) 0 var(--space-4);
+}
+
+.result-panel :deep(.result-table) {
+  max-height: none;
 }
 
 .no-results {
@@ -536,34 +544,31 @@ function showResults() {
     flex: 1;
   }
 
-  .material > .tab-bar {
-    display: none;
-  }
-
   .material {
     border-right: 0;
   }
 
-  .material-body,
-  .practice-column {
+  .reading,
+  .task,
+  .practice-column,
+  .result-panel {
+    flex: none;
+    max-height: none;
     overflow: visible;
   }
 
-  .material-body,
-  .task,
-  .result-panel {
-    padding-right: 20px;
-    padding-left: 20px;
+  .practice-column {
+    padding-top: 0;
   }
 
-  .results > .tab-bar {
-    padding-right: 20px;
-    padding-left: 20px;
-  }
-
-  .workspace:not([data-view="material"]) .material,
+  .workspace[data-view="data"] .material,
+  .workspace[data-view="results"] .material,
+  .workspace[data-view="code"] .reading,
   .workspace:not([data-view="code"]) .practice,
-  .workspace:not([data-view="results"]) .results {
+  .workspace[data-view="material"] .practice-column .results,
+  .workspace[data-view="code"] .results,
+  .workspace[data-view="data"] .results > .tab-bar,
+  .workspace[data-view="results"] .results :deep(#result-tab-table) {
     display: none;
   }
 
@@ -571,8 +576,7 @@ function showResults() {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    background: var(--color-code-bg);
-    padding: var(--space-2) var(--space-3);
+    padding-top: var(--space-2);
   }
 
   .keywords button {
@@ -594,7 +598,6 @@ function showResults() {
     left: 0;
     z-index: 10;
     border-top: 1px solid var(--color-border);
-    border-bottom: 0;
     background: var(--color-bg);
     padding: var(--space-3) var(--space-4)
       calc(var(--space-3) + env(safe-area-inset-bottom));
@@ -615,6 +618,7 @@ function showResults() {
   }
 
   .buttons .button {
+    min-height: var(--target-size);
     padding: 0 var(--space-3);
     white-space: nowrap;
   }
@@ -625,6 +629,22 @@ function showResults() {
 
   .submit-button {
     flex: 1.5;
+  }
+}
+
+/* Four buttons only fit the narrowest phones with less padding. */
+@media (max-width: 370px) {
+  .practice-actions {
+    padding-right: var(--space-2);
+    padding-left: var(--space-2);
+  }
+
+  .buttons {
+    gap: var(--space-1);
+  }
+
+  .buttons .button {
+    padding: 0 var(--space-2);
   }
 }
 </style>
