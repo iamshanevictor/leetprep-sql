@@ -4,10 +4,7 @@ from app import create_app
 class CorsTestConfig:
     APP_NAME = "LeetPrep-SQL"
     SECRET_KEY = "test"
-    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
     JSON_SORT_KEYS = False
-    PROBLEMS_DIR = "problems"
     CORS_ORIGINS = ["https://frontend.example.com"]
 
 

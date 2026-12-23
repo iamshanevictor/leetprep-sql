@@ -1,6 +1,6 @@
 # Architecture and API
 
-LeetPrep-SQL has a Vue single-page frontend (`frontend/src/`) and a Flask API (`backend/app/`). The API reads roadmap, lesson, and boss-problem JSON from `backend/learning_content/`; the current learning flow does not use the app database.
+LeetPrep-SQL has a Vue single-page frontend (`frontend/src/`) and a Flask API (`backend/app/`). The API reads roadmap, lesson, and boss-problem JSON from `backend/learning_content/`. There is no app database.
 
 ## Practice flow
 
@@ -28,7 +28,7 @@ All routes have an `/api` prefix.
 | POST | `/modules/<module_id>/boss/run` | Execute boss SQL |
 | POST | `/modules/<module_id>/boss/submit` | Grade boss SQL |
 
-Run and submit endpoints accept JSON with a `query` string. The standalone `/problems` list and `/attempts` list currently return empty lists; they do not provide persistent problem or attempt tracking.
+Run and submit endpoints accept JSON with a `query` string.
 
 ## Code map
 
