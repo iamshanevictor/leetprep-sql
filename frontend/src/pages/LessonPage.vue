@@ -36,26 +36,19 @@
     >
       <template #material>
         <h1>{{ lesson.title }}</h1>
-        <p class="muted">{{ lesson.learning_objective }}</p>
-        <div class="lesson-facts">
-          <ConceptBadge v-for="concept in lesson.concepts" :key="concept" :concept="concept" />
-          <span v-if="lesson.estimated_minutes" class="muted">
-            About {{ lesson.estimated_minutes }} min
-          </span>
-        </div>
         <TutorialPanel :tutorial="lesson.tutorial" />
         <GuidedExamplePanel :guided-example="lesson.guided_example" />
         <nav class="lesson-pager" aria-label="Previous and next lesson">
           <RouterLink
             v-if="previousLesson"
-            class="button"
+            class="text-link"
             :to="`/roadmap/${route.params.moduleId}/lessons/${previousLesson.id}`"
           >
             Previous lesson
           </RouterLink>
           <RouterLink
             v-if="nextLesson"
-            class="button next"
+            class="text-link next"
             :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
           >
             Next lesson
@@ -88,7 +81,6 @@ import GuidedExamplePanel from "../components/learning/GuidedExamplePanel.vue";
 import TutorialPanel from "../components/learning/TutorialPanel.vue";
 import WorkspaceHeader from "../components/learning/WorkspaceHeader.vue";
 import WorkspaceShell from "../components/learning/WorkspaceShell.vue";
-import ConceptBadge from "../components/ui/ConceptBadge.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
 import { useLessonWorkspace } from "../composables/useLessonWorkspace";
@@ -122,30 +114,24 @@ const {
 }
 
 .workspace-state {
-  margin: var(--space-3);
+  margin: var(--space-4);
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.25;
+  font-size: 30px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
-p {
-  margin: 0;
-}
-
-.lesson-facts,
 .lesson-pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-}
-
-.lesson-facts {
-  font-size: var(--font-xs);
-  font-weight: 700;
+  gap: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
 }
 
 .lesson-pager .next {

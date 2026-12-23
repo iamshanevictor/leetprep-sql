@@ -1,37 +1,38 @@
 <template>
-  <article class="boss-row">
-    <div class="boss-main">
-      <p class="boss-eyebrow">Boss challenge</p>
-      <h2>{{ bossProblem?.title || module?.boss_problem_title || "Final Challenge" }}</h2>
-      <p>
+  <component
+    :is="bossProblem ? RouterLink : 'div'"
+    class="exercise-row"
+    v-bind="bossProblem ? { to: `/roadmap/${moduleId || bossProblem.module_id}/boss` } : {}"
+  >
+    <span
+      class="index"
+      :class="{
+        'is-done': status === 'Completed',
+        'is-next': bossProblem && !lessonsRemaining && status !== 'Completed',
+      }"
+      aria-hidden="true"
+    >
+      Boss
+    </span>
+    <span class="main">
+      <h3>{{ bossProblem?.title || module?.boss_problem_title || "Final Challenge" }}</h3>
+      <span class="detail">
         {{
           bossProblem
             ? lessonsRemaining
-              ? "Best tried after this module's lessons."
-              : "Final target-style challenge for this module."
+              ? "Boss challenge. Best tried after this module's lessons."
+              : "Boss challenge. Final target-style challenge for this module."
             : "Boss problem content will be added later."
         }}
-      </p>
-    </div>
-
-    <div class="boss-actions">
-      <span v-if="bossProblem && status === 'Completed'" class="badge badge-easy">
-        Completed
       </span>
-      <RouterLink
-        v-if="bossProblem"
-        class="button"
-        :class="{ 'button-primary': !lessonsRemaining }"
-        :to="`/roadmap/${moduleId || bossProblem.module_id}/boss`"
-      >
-        {{ status === "Completed" ? "Review boss" : "Start boss" }}
-      </RouterLink>
-      <span v-else class="badge">Coming soon</span>
-    </div>
-  </article>
+      <span v-if="bossProblem && status === 'Completed'" class="meta">Completed</span>
+    </span>
+  </component>
 </template>
 
 <script setup>
+import { RouterLink } from "vue-router";
+
 defineProps({
   bossProblem: {
     type: Object,
@@ -57,44 +58,56 @@ defineProps({
 </script>
 
 <style scoped>
-.boss-row {
+.exercise-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: baseline;
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-4) 0;
+}
+
+.exercise-row:hover h3 {
+  color: var(--color-primary);
+}
+
+.index {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
+}
+
+.index.is-next,
+.suggested {
+  color: var(--color-primary);
+}
+
+.index.is-done {
+  color: var(--color-success);
+}
+
+.main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--font-md);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.detail {
+  color: var(--color-text-muted);
+}
+
+.meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  border: 1px solid var(--color-warning-border);
-  border-radius: var(--radius-md);
-  background: var(--color-warning-soft);
-  padding: 20px;
-}
-
-.boss-main {
-  display: grid;
-  flex: 1 1 320px;
-  gap: var(--space-1);
-}
-
-.boss-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-h2,
-p {
-  margin: 0;
-}
-
-h2 {
-  font-size: 18px;
-  line-height: 1.3;
-}
-
-.boss-eyebrow {
-  color: var(--color-warning-text);
-  font-size: var(--font-xs);
-  font-weight: 800;
-  text-transform: uppercase;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
 }
 </style>

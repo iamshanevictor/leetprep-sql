@@ -1,14 +1,21 @@
 <template>
   <header class="workspace-header">
     <div class="header-crumbs">
-      <RouterLink class="brand-mark" to="/" aria-label="LeetPrep-SQL dashboard">
-        <img src="/favicon.png" alt="" />
+      <RouterLink class="home-link" to="/" aria-label="LeetPrep-SQL dashboard">
+        <LogoMark />
       </RouterLink>
-      <RouterLink class="module-link" :to="`/roadmap/${moduleId}`">
-        {{ moduleData?.title || "Module" }}
+      <RouterLink
+        class="module-link"
+        :to="`/roadmap/${moduleId}`"
+        :aria-label="`Back to ${moduleData?.title || 'module'}`"
+      >
+        <svg class="back-icon" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+        <span class="module-title">{{ moduleData?.title || "Module" }}</span>
       </RouterLink>
-      <span class="muted" aria-hidden="true">/</span>
-      <strong>{{ currentLabel }}</strong>
+      <span class="divider" aria-hidden="true">/</span>
+      <span class="current-label">{{ currentLabel }}</span>
     </div>
 
     <nav v-if="moduleData" class="stepper" aria-label="Lessons in this module">
@@ -24,15 +31,12 @@
         @mouseenter="prefetchLesson(moduleId, lesson.id)"
         @focus="prefetchLesson(moduleId, lesson.id)"
       >
-        <svg v-if="isDone(lesson.id) && lesson.id !== current" aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M5 12.5 10 17l9-10" />
-        </svg>
-        <template v-else>{{ index + 1 }}</template>
+        <span />
       </RouterLink>
       <RouterLink
         v-if="moduleData.boss_problem"
         class="step step-boss"
-        :class="{ 'is-current': current === 'boss' }"
+        :class="{ 'is-done': bossDone, 'is-current': current === 'boss' }"
         :to="`/roadmap/${moduleId}/boss`"
         :title="moduleData.boss_problem.title"
         :aria-label="`Boss challenge: ${moduleData.boss_problem.title}${bossDone ? ', completed' : ''}`"
@@ -40,14 +44,11 @@
         @mouseenter="prefetchBossProblem(moduleId)"
         @focus="prefetchBossProblem(moduleId)"
       >
-        <svg v-if="bossDone" aria-hidden="true" viewBox="0 0 24 24">
-          <path d="M5 12.5 10 17l9-10" />
-        </svg>
-        Boss
+        <span />
       </RouterLink>
     </nav>
 
-    <ThemeToggle />
+    <ThemeToggle class="header-theme" />
   </header>
 </template>
 
@@ -61,6 +62,7 @@ import {
   loadProgress,
   subscribeProgress,
 } from "../../services/progressStorage";
+import LogoMark from "../layout/LogoMark.vue";
 import ThemeToggle from "../layout/ThemeToggle.vue";
 
 const props = defineProps({
@@ -119,9 +121,8 @@ onUnmounted(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 0 var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
   padding: 6px var(--space-4);
 }
 
@@ -132,7 +133,7 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.brand-mark {
+.home-link {
   display: grid;
   flex: none;
   place-items: center;
@@ -140,74 +141,72 @@ onUnmounted(() => {
   height: var(--target-size);
 }
 
-.brand-mark img {
-  width: 32px;
-  height: 32px;
-  object-fit: contain;
-}
-
 .module-link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: var(--target-size);
   min-height: var(--target-size);
   color: var(--color-text-muted);
-  font-weight: 600;
 }
 
 .module-link:hover {
   color: var(--color-primary);
 }
 
+.divider {
+  color: var(--color-text-muted);
+}
+
+.current-label {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .stepper {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  gap: 2px;
 }
 
 .step {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-width: 40px;
-  height: 40px;
-  border: 1px solid var(--color-border-strong);
+  width: var(--target-size);
+  height: var(--target-size);
+}
+
+.step span {
+  width: 100%;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-border-strong);
+}
+
+.step-boss span {
   border-radius: 999px;
-  color: var(--color-text-muted);
-  font-weight: 700;
 }
 
-.step:hover {
-  border-color: var(--color-primary);
+.step:hover span {
+  background: var(--color-text-muted);
 }
 
-.step.is-done {
-  border-color: var(--color-success-border);
-  background: var(--color-success-soft);
-  color: var(--color-success);
+.step.is-done span {
+  background: var(--color-success);
 }
 
-.step-boss {
-  border-color: var(--color-warning-border);
-  color: var(--color-warning-text);
-  padding: 0 14px;
-}
-
-.step.is-current {
-  border-color: var(--color-primary);
+.step.is-current span {
   background: var(--color-primary);
-  color: var(--color-on-primary);
 }
 
-svg {
-  width: 18px;
-  height: 18px;
+.back-icon {
+  display: none;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 3;
+  stroke-width: 1.8;
 }
 
 @media (max-width: 680px) {
@@ -215,15 +214,38 @@ svg {
     padding: 4px var(--space-2);
   }
 
-  .module-link,
-  .module-link + span {
+  /* One row on phones: back, place, the module's steps, theme. */
+  .header-crumbs {
+    gap: var(--space-1);
+  }
+
+  .home-link,
+  .module-title,
+  .divider {
     display: none;
   }
 
+  .back-icon {
+    display: block;
+  }
+
   .stepper {
-    order: 3;
-    width: 100%;
-    padding: 0 var(--space-1) var(--space-1);
+    margin-left: auto;
+  }
+
+  .step {
+    width: 24px;
+  }
+}
+
+/* On the narrowest phones the marks say enough; the label stays for readers. */
+@media (max-width: 370px) {
+  .current-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 </style>

@@ -55,21 +55,20 @@ function readCell(row, column, columnIndex) {
 <style scoped>
 .result-table {
   max-height: 320px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-mono);
   font-size: var(--font-sm);
 }
 
 th,
 td {
   border-bottom: 1px solid var(--color-border);
-  padding: 8px 12px;
+  padding: 8px 16px 8px 0;
   text-align: left;
   white-space: nowrap;
 }
@@ -78,19 +77,26 @@ th {
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--color-surface-muted);
-  color: var(--color-text);
-  font-weight: 800;
+  border-bottom-color: var(--color-text);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 
-tr:last-child td {
-  border-bottom: 0;
+@media (max-width: 680px) {
+  table {
+    font-size: var(--font-xs);
+  }
+
+  th,
+  td {
+    padding-right: 10px;
+  }
 }
 
 .empty-result {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-sm);
-  padding: var(--space-3);
 }
 </style>

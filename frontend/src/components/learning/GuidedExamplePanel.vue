@@ -1,6 +1,6 @@
 <template>
   <details class="guided-example">
-    <summary>Guided example</summary>
+    <summary>Worked example</summary>
     <div>
       <p>{{ guidedExample.prompt }}</p>
       <pre class="code-block"><code>{{ formattedSolution }}</code></pre>
@@ -27,35 +27,35 @@ const formattedSolution = computed(() =>
 </script>
 
 <style scoped>
-.guided-example {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
 summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-2);
+  width: fit-content;
   min-height: var(--target-size);
-  background: var(--color-surface-muted);
-  cursor: pointer;
-  font-weight: 700;
-  padding: 0 14px;
-}
-
-summary::after {
   color: var(--color-primary);
-  content: "Show";
+  cursor: pointer;
+  list-style: none;
 }
 
-details[open] summary::after {
-  content: "Hide";
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: "+";
+  width: 12px;
+}
+
+details[open] summary::before {
+  content: "-";
 }
 
 div {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-  padding: 14px;
+  padding-top: var(--space-2);
 }
 
 p {

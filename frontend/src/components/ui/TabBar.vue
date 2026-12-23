@@ -7,7 +7,7 @@
       type="button"
       role="tab"
       :aria-selected="tab.id === modelValue"
-      :aria-controls="`${idPrefix}-panel-${tab.id}`"
+      :aria-controls="tab.controls || `${idPrefix}-panel-${tab.id}`"
       :tabindex="tab.id === modelValue ? 0 : -1"
       @click="$emit('update:modelValue', tab.id)"
       @keydown.right.prevent="move(index + 1, $event)"
@@ -51,25 +51,28 @@ function move(index, event) {
 .tab-bar {
   display: flex;
   flex: none;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-3);
+  gap: 24px;
 }
 
 button {
-  min-height: 46px;
+  min-height: var(--target-size);
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
-  font-weight: 700;
-  padding: 3px 14px 0;
+  font-size: var(--font-base);
+  padding: 2px 0 0;
+}
+
+button:hover {
+  color: var(--color-primary);
 }
 
 button[aria-selected="true"] {
-  border-bottom-color: var(--color-primary);
-  color: var(--color-primary);
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+  font-weight: 500;
 }
 
 button:focus-visible {

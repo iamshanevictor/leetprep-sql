@@ -86,8 +86,10 @@ defineExpose({ insert });
 
 <style scoped>
 .editor-host {
-  height: 240px;
+  height: 232px;
   min-height: 190px;
+  border-left: 28px solid var(--color-code-bg);
+  border-top: 10px solid var(--color-code-bg);
   overflow: hidden;
   resize: vertical;
   background: var(--color-code-bg);

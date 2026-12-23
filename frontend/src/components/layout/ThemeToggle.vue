@@ -44,16 +44,15 @@ function toggleTheme() {
   place-items: center;
   width: var(--target-size);
   height: var(--target-size);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
+  background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 0;
 }
 
 .theme-toggle:hover {
-  border-color: var(--color-primary);
   color: var(--color-primary);
 }
 
@@ -64,6 +63,6 @@ svg {
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2;
+  stroke-width: 1.7;
 }
 </style>

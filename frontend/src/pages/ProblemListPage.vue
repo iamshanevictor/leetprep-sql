@@ -1,7 +1,6 @@
 <template>
   <section class="page">
     <PageHeader
-      eyebrow="Practice library"
       title="Problems"
       subtitle="Standalone SQL practice problems will appear here after the learning roadmap content is expanded."
     />
