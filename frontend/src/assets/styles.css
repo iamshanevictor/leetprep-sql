@@ -188,7 +188,6 @@ code,
   font-size: var(--font-md);
 }
 
-.card,
 .empty-state,
 .loading-state,
 .error-state {
@@ -196,11 +195,6 @@ code,
   border-radius: var(--radius-md);
 }
 
-.card {
-  padding: 24px;
-}
-
-.card-title,
 .section-title {
   margin: 0;
   font-size: var(--font-md);
@@ -268,13 +262,6 @@ code,
   text-decoration: underline;
 }
 
-.badge {
-  display: inline-flex;
-  width: fit-content;
-  color: var(--color-text-muted);
-  font-size: var(--font-sm);
-}
-
 .empty-state,
 .loading-state,
 .error-state {
@@ -307,14 +294,6 @@ code,
 .mono {
   font-family: var(--font-mono);
   font-size: var(--font-sm);
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: var(--target-size);
-  color: var(--color-primary);
 }
 
 .actions {

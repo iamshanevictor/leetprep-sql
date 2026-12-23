@@ -9,8 +9,6 @@ Backend settings are defined in `backend/app/config.py` and `backend/app/service
 | Setting | Default | Use |
 | --- | --- | --- |
 | `SECRET_KEY` | `dev-secret-key-change-me` | Flask secret key |
-| `DATABASE_URL` | SQLite under `backend/instance/` | App database configuration; roadmap progress is browser-local |
-| `PROBLEMS_DIR` | `backend/problems` | Configured location for future standalone problem files |
 | `CORS_ORIGINS` | Local Vite origins and a hosted frontend origin | Allowed API origins |
 | `FRONTEND_ORIGIN` | Unset | Alternate origin setting when `CORS_ORIGINS` is unset |
 | `SQL_MAX_QUERY_LENGTH` | `5000` | Maximum learner query characters |
@@ -45,6 +43,4 @@ Playwright's end-to-end command uses Chromium and starts the Vite server. Instal
 ## Learning content
 
 `backend/learning_content/roadmap.json` defines module order and summaries. Each module directory under `backend/learning_content/modules/` contains lesson JSON and a `boss_problem.json`. Follow an existing module's structure when authoring content, then run `python scripts/validate_learning_content.py`: it validates required fields and executes expected queries against seed data.
-
-Standalone practice problem JSON has not been added to `backend/problems/`; its directories are currently empty. The learning content is the supported path for adding working exercises.
 

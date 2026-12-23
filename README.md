@@ -9,8 +9,6 @@ LeetPrep-SQL is a SQL interview practice app built around a guided learning road
 - Run and submit read-only SQL against lesson-specific, in-memory DuckDB data.
 - Keep lesson completion and draft queries in your browser's local storage, without an account.
 
-The roadmap is the working practice experience. The separate `/problems` list currently has no standalone problems.
-
 ## Quick start
 
 Use Python 3.11, Node.js 22, and npm. From the repository root, start the API in one terminal:

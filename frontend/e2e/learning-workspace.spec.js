@@ -156,10 +156,13 @@ test.beforeEach(async ({ page }) => {
       json: { module: { ...moduleTwo, lessons: [], boss_problem: null } },
     });
   });
+});
 
-  await page.route("**/api/problems", async (route) => {
-    await route.fulfill({ json: { problems: [] } });
-  });
+test("old Problems links and mistyped addresses open the dashboard", async ({ page }) => {
+  for (const path of ["/problems", "/problems/example", "/no-such-page"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/:\d+\/$/);
+  }
 });
 
 test("roadmap opens module detail", async ({ page }) => {

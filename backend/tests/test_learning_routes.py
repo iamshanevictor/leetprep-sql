@@ -112,11 +112,6 @@ def test_boss_submit_endpoint_correct_answer():
         ("/api/modules/module_01_salary_comparison/lessons/lesson_01_group_by_avg", "lesson"),
         ("/api/modules/module_01_salary_comparison/lessons/boss_problem", "lesson"),
         ("/api/modules/module_01_salary_comparison/boss", "boss_problem"),
-        ("/api/problems/learning:module_01_salary_comparison:boss", "problem"),
-        (
-            "/api/problems/learning:module_01_salary_comparison:lesson:lesson_01_group_by_avg",
-            "problem",
-        ),
     ],
 )
 def test_content_endpoints_do_not_send_the_answer(url, key):
