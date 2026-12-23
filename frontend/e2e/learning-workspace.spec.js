@@ -158,30 +158,31 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("old Problems links and mistyped addresses open the dashboard", async ({ page }) => {
+test("old Problems links and mistyped addresses open the topics page", async ({ page }) => {
   for (const path of ["/problems", "/problems/example", "/no-such-page"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/:\d+\/$/);
   }
 });
 
-test("roadmap opens module detail", async ({ page }) => {
+test("old roadmap address opens the topics, and a topic lists its lessons", async ({
+  page,
+}) => {
   await page.goto("/roadmap");
+  await expect(page).toHaveURL(/:\d+\/$/);
 
-  await expect(page.getByRole("heading", { name: "2 patterns, in order" })).toBeVisible();
-  await page
-    .getByRole("link", { name: /Salary Comparison by Department/ })
-    .first()
-    .click();
+  await page.getByRole("link", { name: /Quiet Students in Exams/ }).click();
 
-  await expect(page).toHaveURL(/module_01_salary_comparison/);
-  await expect(page.getByRole("heading", { name: "Lessons" })).toBeVisible();
+  await expect(page).toHaveURL(/module_02_quiet_students$/);
+  await expect(
+    page.getByRole("heading", { name: "Quiet Students in Exams" }),
+  ).toBeVisible();
 });
 
 test.describe("open lesson order", () => {
   const modulePath = "/roadmap/module_01_salary_comparison";
 
-  test("any lesson opens from the module page", async ({ page }) => {
+  test("any lesson opens from its topic", async ({ page }) => {
     await page.goto(modulePath);
 
     await page.getByRole("link", { name: /Join Employees to Departments/ }).click();
@@ -190,24 +191,34 @@ test.describe("open lesson order", () => {
     await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   });
 
-  test("module page suggests the first unfinished lesson", async ({ page }) => {
+  test("the topic marks the first unfinished lesson", async ({ page }) => {
     await page.goto(modulePath);
 
     await expect(
       page.getByRole("link", { name: /Calculate Average Salary by Department/ }),
-    ).toContainText("Suggested next");
+    ).toContainText("Up next");
     await expect(
       page.getByRole("link", { name: /Join Employees to Departments/ }),
-    ).not.toContainText("Suggested next");
+    ).not.toContainText("Up next");
+    await expect(page.getByText("Locked")).toHaveCount(0);
   });
 
-  test("lesson navigator only highlights the current lesson", async ({ page }) => {
+  test("the lesson list reaches every lesson and the challenge", async ({ page }) => {
     await page.goto(`${modulePath}/lessons/lesson_01_group_by_avg`);
 
-    const otherLesson = page.getByRole("link", { name: /Join Employees to Departments/ });
+    await page.getByRole("button", { name: /Lesson 1 of 2/ }).click();
+    const list = page.getByRole("navigation", { name: "Lessons in this module" });
+    const otherLesson = list.getByRole("link", { name: /Join Employees to Departments/ });
+
     await expect(otherLesson).toHaveAttribute("href", /lesson_02_join_departments$/);
     await expect(otherLesson).not.toHaveClass(/router-link-active/);
-    await expect(page.getByRole("link", { name: "Next Lesson" })).toBeVisible();
+    await expect(list.getByRole("link")).toHaveCount(3);
+
+    await page.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+
+    await page.getByRole("link", { name: "Next lesson", exact: true }).click();
+    await expect(page).toHaveURL(/lesson_02_join_departments$/);
   });
 
   test("boss problem opens before the lessons are finished", async ({ page }) => {
@@ -217,39 +228,16 @@ test.describe("open lesson order", () => {
     await expect(page.getByLabel("SQL query editor")).toBeEnabled();
     await expect(page.getByText("We suggest finishing the lessons first.")).toBeVisible();
   });
-
-  test("roadmap suggests a module without locking the rest", async ({ page }) => {
-    await page.goto("/roadmap");
-
-    await expect(
-      page.getByRole("row", { name: /Salary Comparison by Department/ }),
-    ).toContainText("Suggested next");
-    await expect(
-      page.getByRole("row", { name: /Quiet Students in Exams/ }),
-    ).not.toContainText("Suggested next");
-    await expect(page.getByRole("img", { name: "0 of 3 solved" })).toBeVisible();
-    await expect(page.getByText("Locked")).toHaveCount(0);
-  });
-
-  test("a later module points to the suggested one", async ({ page }) => {
-    await page.goto("/roadmap/module_02_quiet_students");
-
-    await expect(page.getByRole("heading", { name: "Suggested order" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "Start with Salary Comparison by Department" }),
-    ).toBeVisible();
-  });
 });
 
-test("lesson workspace shows tutorial, editor, and schema", async ({ page }) => {
+test("lesson workspace shows tutorial, editor, and table together", async ({ page }) => {
   await page.goto("/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg");
 
   await expect(
-    page.getByRole("heading", { name: "Calculate Average Salary by Department" }).first(),
+    page.getByRole("heading", { name: "Calculate Average Salary by Department" }),
   ).toBeVisible();
+  await expect(page.getByText("GROUP BY creates one output row per group.")).toBeVisible();
   await expect(page.getByLabel("SQL query editor")).toBeVisible();
-
-  await page.getByRole("tab", { name: "Data" }).click();
   await expect(page.getByRole("heading", { name: "employees" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Alice" })).toBeVisible();
 });
@@ -291,8 +279,8 @@ test.describe("solution", () => {
   });
 
   async function submit(page) {
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Check answer" }).click();
+    await expect(page.getByRole("button", { name: "Check answer" })).toBeEnabled();
   }
 
   test("is offered after three failed submissions and fetched only when asked", async ({
@@ -363,12 +351,13 @@ test.describe("workspace", () => {
     await expect(page.getByText("1 row returned.")).toBeVisible();
     await expect(page.getByText("Lesson complete")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await page.getByRole("button", { name: "Check answer" }).click();
 
     await expect(page.getByText("Lesson complete")).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Continue to next lesson" }),
     ).toBeVisible();
+    await page.getByRole("button", { name: /Lesson 1 of 2/ }).click();
     await expect(
       page.getByRole("link", { name: /Lesson 1: .*, completed/ }),
     ).toBeVisible();
@@ -402,13 +391,28 @@ test.describe("workspace", () => {
       });
     });
     await page.goto(lessonPath.replace("lesson_01_group_by_avg", "lesson_02_join_departments"));
-    await page.getByRole("tab", { name: "Hints" }).click();
+    await expect(page.getByText("First hint.")).toHaveCount(0);
 
+    await page.getByRole("button", { name: "Show a hint" }).click();
     await expect(page.getByText("First hint.")).toBeVisible();
     await expect(page.getByText("Second hint.")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Show next hint" }).click();
+    await page.getByRole("button", { name: "Show another hint" }).click();
     await expect(page.getByText("Second hint.")).toBeVisible();
+  });
+
+  test("the worked example runs from the lesson", async ({ page }) => {
+    let sentQuery = null;
+    await page.route("**/lessons/lesson_01_group_by_avg/run", async (route) => {
+      sentQuery = route.request().postDataJSON().query;
+      await route.fulfill({ json: { result: { columns: ["answer"], rows: [[42]] } } });
+    });
+
+    await page.getByRole("button", { name: "Run this example" }).click();
+
+    await expect(page.getByRole("cell", { name: "42", exact: true })).toBeVisible();
+    await expect(page.getByLabel("SQL query editor")).toContainText("AVG(salary)");
+    expect(sentQuery).toContain("AVG(salary)");
   });
 
   test("phones show one part of the workspace at a time", async ({ page }) => {
@@ -419,6 +423,9 @@ test.describe("workspace", () => {
     await expect(page.getByRole("cell", { name: "Alice" })).toBeVisible();
 
     await page.getByRole("tab", { name: "Code" }).click();
+    await expect(page.getByText("Find total salary by department.")).toBeVisible();
+    await page.getByRole("button", { name: "Hint", exact: true }).click();
+    await expect(page.getByText("Start with department_id.")).toBeVisible();
     await page.getByRole("button", { name: "SELECT", exact: true }).click();
     await expect(page.getByLabel("SQL query editor")).toContainText("SELECT");
 
@@ -432,7 +439,7 @@ test.describe("workspace", () => {
   });
 });
 
-test("dashboard moves on to the next lesson once one is complete", async ({ page }) => {
+test("the topics page moves on to the next lesson once one is complete", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem(
       "leetprep-sql-progress-v1",
@@ -451,20 +458,77 @@ test("dashboard moves on to the next lesson once one is complete", async ({ page
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Join Employees to Departments" }),
-  ).toBeVisible();
+    page.getByRole("link", { name: /Join Employees to Departments/ }),
+  ).toContainText("Up next");
   await page.getByRole("link", { name: "Continue lesson" }).click();
   await expect(page).toHaveURL(/lesson_02_join_departments$/);
 });
 
-test("dashboard shows the next table and one mark per exercise", async ({ page }) => {
+test("the topics page counts what is done", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("cell", { name: "Alice" })).toBeVisible();
-  await expect(page.getByText("0 of 4 exercises solved")).toBeVisible();
+  await expect(page.getByText("0 of 4 exercises done")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Module 1, .*: 0 of 3 solved/ }),
+    page.getByRole("link", { name: /Salary Comparison by Department.*0 of 3 done/ }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start lesson" })).toBeVisible();
+});
+
+test.describe("narrow phones", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("the topics list and its footer do not overlap", async ({ page }) => {
+    await page.goto("/");
+
+    const last = await page.getByRole("link", { name: /Quiet Students/ }).boundingBox();
+    const footer = await page.getByText("Progress is saved in this browser.").boundingBox();
+    expect(footer.y).toBeGreaterThanOrEqual(last.y + last.height);
+  });
+
+  test("every answer button fits, and a challenge opens on its task", async ({ page }) => {
+    await page.goto("/roadmap/module_01_salary_comparison/boss");
+
+    await expect(
+      page.getByText("Compare each department with the company."),
+    ).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Check answer" })).toBeInViewport({
+      ratio: 1,
+    });
+  });
+});
+
+test.describe("one screen on a laptop", () => {
+  test.use({ viewport: { width: 1280, height: 620 } });
+
+  const module = "/roadmap/module_01_salary_comparison";
+  const pageOverflow = () => ({
+    down: document.documentElement.scrollHeight - window.innerHeight,
+    across: document.documentElement.scrollWidth - window.innerWidth,
+  });
+
+  for (const [name, path] of [
+    ["topics", "/"],
+    ["lesson", `${module}/lessons/lesson_01_group_by_avg`],
+    ["boss", `${module}/boss`],
+  ]) {
+    test(`the ${name} page does not scroll`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.getByRole("link", { name: /LeetPrep-SQL|All topics/ })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+
+      const overflow = await page.evaluate(pageOverflow);
+      expect(overflow.down).toBeLessThanOrEqual(0);
+      expect(overflow.across).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test("the task and the answer buttons are both in sight", async ({ page }) => {
+    await page.goto(`${module}/lessons/lesson_01_group_by_avg`);
+
+    await expect(page.getByText("Find total salary by department.")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Check answer" })).toBeInViewport();
+    await expect(page.getByRole("cell", { name: "Alice" })).toBeInViewport();
+  });
 });
 
 test.describe("SQL editor", () => {

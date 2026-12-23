@@ -51,7 +51,7 @@ const tables = computed(() =>
 <style scoped>
 .table-reference {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -62,8 +62,8 @@ p {
 
 h2 {
   font-family: var(--font-mono);
-  font-size: var(--font-base);
-  font-weight: 500;
+  font-size: var(--font-sm);
+  font-weight: 600;
 }
 
 .table-reference > p {

@@ -38,26 +38,17 @@
       @submit="submitQuery"
       @reset="resetWorkspace"
     >
-      <template #material>
+      <template #material="{ runExample, busy }">
         <h1>{{ lesson.title }}</h1>
-        <TutorialPanel :tutorial="lesson.tutorial" />
-        <GuidedExamplePanel :guided-example="lesson.guided_example" />
-        <nav class="lesson-pager" aria-label="Previous and next lesson">
-          <RouterLink
-            v-if="previousLesson"
-            class="text-link"
-            :to="`/roadmap/${route.params.moduleId}/lessons/${previousLesson.id}`"
-          >
-            Previous lesson
-          </RouterLink>
-          <RouterLink
-            v-if="nextLesson"
-            class="text-link next"
-            :to="`/roadmap/${route.params.moduleId}/lessons/${nextLesson.id}`"
-          >
-            Next lesson
-          </RouterLink>
-        </nav>
+        <TutorialPanel
+          :tutorial="lesson.tutorial"
+          :example-query="lesson.guided_example.solution_query"
+        />
+        <GuidedExamplePanel
+          :guided-example="lesson.guided_example"
+          :busy="busy"
+          @run="runExample"
+        />
       </template>
 
       <template #success-action>
@@ -101,7 +92,6 @@ const {
   isRunning,
   isSubmitting,
   errorMessage,
-  previousLesson,
   nextLesson,
   runQuery,
   submitQuery,
@@ -127,22 +117,8 @@ const {
 
 h1 {
   margin: 0;
-  font-size: 30px;
-  font-weight: 300;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.lesson-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-4);
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-3);
-}
-
-.lesson-pager .next {
-  margin-left: auto;
+  font-size: var(--font-title);
+  font-weight: 600;
+  line-height: 1.3;
 }
 </style>

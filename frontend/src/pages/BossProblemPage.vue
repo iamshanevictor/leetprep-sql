@@ -20,6 +20,7 @@
       v-model:query="query"
       material-label="Challenge"
       task-label="Boss challenge"
+      task-first
       success-label="Challenge solved"
       :prompt="bossProblem.prompt"
       placeholder="WITH ... AS (...)&#10;SELECT ...;"
@@ -46,7 +47,7 @@
         <div v-if="nextIncompleteLesson" class="suggestion">
           <p>We suggest finishing the lessons first.</p>
           <RouterLink
-            class="text-link"
+            class="link-button"
             :to="`/roadmap/${route.params.moduleId}/lessons/${nextIncompleteLesson.id}`"
           >
             Go to the next lesson
@@ -78,7 +79,9 @@
       </template>
 
       <template #success-action>
-        <RouterLink class="button button-primary" to="/roadmap">Back to roadmap</RouterLink>
+        <RouterLink class="button button-primary" :to="`/roadmap/${route.params.moduleId}`">
+          Back to all topics
+        </RouterLink>
       </template>
     </WorkspaceShell>
   </section>
@@ -143,10 +146,9 @@ p {
 }
 
 h1 {
-  font-size: 30px;
-  font-weight: 300;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-size: var(--font-title);
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 h2 {

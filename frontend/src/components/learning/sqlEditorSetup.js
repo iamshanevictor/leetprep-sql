@@ -28,18 +28,18 @@ const theme = EditorView.theme({
   "&": {
     height: "100%",
     color: "var(--color-code-text)",
-    backgroundColor: "var(--color-code-bg)",
-    fontSize: "15px",
+    backgroundColor: "var(--editor-bg)",
+    fontSize: "14px",
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     fontFamily: "var(--font-mono)",
-    lineHeight: "1.7",
+    lineHeight: "1.55",
   },
-  ".cm-content": { padding: "10px 0", caretColor: "var(--color-code-text)" },
+  ".cm-content": { padding: "8px 0", caretColor: "var(--color-code-text)" },
   ".cm-line": { padding: "0 12px" },
   ".cm-gutters": {
-    backgroundColor: "var(--color-code-bg)",
+    backgroundColor: "var(--editor-bg)",
     color: "var(--color-text-muted)",
     border: "none",
   },

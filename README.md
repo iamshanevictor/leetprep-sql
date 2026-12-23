@@ -29,7 +29,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173/roadmap](http://localhost:5173/roadmap). The frontend uses `http://localhost:5000/api` by default. If you create `frontend/.env` from the included example, set `VITE_API_BASE_URL=http://localhost:5000/api` for local use.
+Open [http://localhost:5173](http://localhost:5173). The frontend uses `http://localhost:5000/api` by default. If you create `frontend/.env` from the included example, set `VITE_API_BASE_URL=http://localhost:5000/api` for local use.
 
 ## Stack and documentation
 

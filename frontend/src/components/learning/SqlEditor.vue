@@ -86,13 +86,14 @@ defineExpose({ insert });
 
 <style scoped>
 .editor-host {
-  height: 232px;
-  min-height: 190px;
-  border-left: 28px solid var(--color-code-bg);
-  border-top: 10px solid var(--color-code-bg);
+  --editor-bg: var(--color-bg);
+  height: 132px;
+  min-height: 96px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   resize: vertical;
-  background: var(--color-code-bg);
+  background: var(--editor-bg);
 }
 
 .editor-host:focus-within {
@@ -101,5 +102,11 @@ defineExpose({ insert });
 
 .editor-host.is-disabled {
   opacity: 0.7;
+}
+
+@media (max-width: 900px) {
+  .editor-host {
+    height: 200px;
+  }
 }
 </style>

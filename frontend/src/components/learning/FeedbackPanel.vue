@@ -43,7 +43,7 @@ const statusLabel = computed(() => {
   justify-content: space-between;
   gap: var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  padding-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
 }
 
 strong,
@@ -52,7 +52,7 @@ p {
 }
 
 strong {
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   font-weight: 500;
 }
 

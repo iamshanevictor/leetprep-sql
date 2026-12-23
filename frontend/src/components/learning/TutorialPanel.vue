@@ -1,7 +1,11 @@
 <template>
-  <p>{{ tutorial.explanation }}</p>
-  <pre class="code-block" aria-label="Syntax"><code>{{ formattedSyntax }}</code></pre>
-  <p class="muted">{{ tutorial.mental_model }}</p>
+  <p class="reading-text">{{ tutorial.explanation }}</p>
+  <p class="reading-text">{{ tutorial.mental_model }}</p>
+  <pre
+    v-if="showSyntax"
+    class="code-block"
+    aria-label="Syntax"
+  ><code>{{ formattedSyntax }}</code></pre>
 </template>
 
 <script setup>
@@ -14,9 +18,17 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  // The worked example's query, which is often the syntax over again.
+  exampleQuery: {
+    type: String,
+    default: "",
+  },
 });
 
 const formattedSyntax = computed(() => formatSqlForDisplay(props.tutorial.syntax));
+const showSyntax = computed(
+  () => formattedSyntax.value !== formatSqlForDisplay(props.exampleQuery),
+);
 </script>
 
 <style scoped>
