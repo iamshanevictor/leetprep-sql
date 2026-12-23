@@ -7,60 +7,63 @@
       title="Roadmap modules have not been added yet."
       message="Add module metadata in the backend roadmap JSON to start building the path."
     />
-    <div v-else class="split">
-      <div class="split-main path-column">
-        <header class="page-header">
-          <p class="page-eyebrow">Guided path</p>
-          <h1 class="page-title">SQL Learning Roadmap</h1>
-          <p class="page-subtitle">
-            {{ roadmap.description || "Build SQL skills one pattern at a time." }}
-          </p>
-        </header>
+    <template v-else>
+      <header class="page-header">
+        <h1 class="page-title">{{ modules.length }} patterns, in order</h1>
+        <p class="page-subtitle">
+          Each builds on the ones before it. Open any of them.
+        </p>
+      </header>
 
-        <ol class="path">
-          <li
-            v-for="module in modules"
-            :key="module.id"
-            class="path-step"
-            :class="{
-              'is-recommended': module.id === recommendedModuleId,
-              'is-complete': statusOf(module) === 'Completed',
-            }"
-          >
-            <div class="path-marker" aria-hidden="true">
-              <span class="path-number">{{ String(module.order).padStart(2, "0") }}</span>
-              <span class="path-line" />
-            </div>
-            <RoadmapModuleCard
-              :module="module"
-              :status="statusOf(module)"
-              :completed-lessons="getCompletedLessonCount(module.id, progress)"
-              :recommended="module.id === recommendedModuleId"
-              @mouseenter="prefetchModule(module.id)"
-              @focus="prefetchModule(module.id)"
-            />
-          </li>
-        </ol>
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col" class="col-number">#</th>
+              <th scope="col">module</th>
+              <th scope="col" class="col-pattern">pattern</th>
+              <th scope="col" class="col-marks">exercises</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in rows"
+              :key="row.module.id"
+              :class="{ 'is-recommended': row.module.id === recommendedModuleId }"
+            >
+              <td class="col-number">{{ String(row.module.order).padStart(2, "0") }}</td>
+              <th scope="row">
+                <RouterLink
+                  :to="`/roadmap/${row.module.id}`"
+                  @mouseenter="prefetchModule(row.module.id)"
+                  @focus="prefetchModule(row.module.id)"
+                >
+                  {{ row.module.title }}
+                </RouterLink>
+                <span v-if="row.module.id === recommendedModuleId" class="suggested">
+                  Suggested next
+                </span>
+              </th>
+              <td class="col-pattern">
+                {{ (row.module.concepts || []).slice(0, 4).join(", ") }}
+              </td>
+              <td class="col-marks">
+                <ProgressMarks
+                  :marks="row.marks"
+                  :current="row.module.id === recommendedModuleId"
+                  role="img"
+                  :aria-label="`${row.solved} of ${row.marks.length} solved`"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-caption">
+          {{ modules.length }} rows, {{ exerciseTotal }} exercises. Saved in this browser,
+          no account required.
+        </p>
       </div>
-
-      <aside class="split-side summary">
-        <section class="card">
-          <h2 class="card-title">Overall progress</h2>
-          <p class="summary-count">
-            {{ progressSummary.completedLessons }} <span>of {{ lessonCount }} lessons</span>
-          </p>
-          <ProgressBar
-            :value="progressSummary.completedLessons"
-            :max="lessonCount"
-            label="Lessons completed"
-          />
-          <p class="muted">
-            {{ progressSummary.completedModules }} of {{ modules.length }} modules complete.
-            Saved in this browser, no account required.
-          </p>
-        </section>
-      </aside>
-    </div>
+    </template>
   </section>
 </template>
 
@@ -68,19 +71,16 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 
 import { fetchRoadmap, prefetchModule } from "../api/roadmap";
-import RoadmapModuleCard from "../components/roadmap/RoadmapModuleCard.vue";
 import EmptyState from "../components/ui/EmptyState.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
-import ProgressBar from "../components/ui/ProgressBar.vue";
+import ProgressMarks from "../components/ui/ProgressMarks.vue";
 import {
-  getCompletedLessonCount,
-  getProgressSummary,
   getRecommendedModule,
-  getRoadmapModuleStatus,
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
+import { countSolved, moduleMarks } from "../utils/progressMarks";
 
 const roadmap = ref(null);
 const isLoading = ref(true);
@@ -89,17 +89,20 @@ const progress = ref(loadProgress());
 let unsubscribeProgress = null;
 
 const modules = computed(() => roadmap.value?.modules || []);
-const lessonCount = computed(() =>
-  modules.value.reduce((total, module) => total + (module.lessons_count || 0), 0),
-);
-const progressSummary = computed(() => getProgressSummary(modules.value, progress.value));
 const recommendedModuleId = computed(
   () => getRecommendedModule(modules.value, progress.value)?.id,
 );
 
-function statusOf(module) {
-  return getRoadmapModuleStatus(module, progress.value);
-}
+const rows = computed(() =>
+  modules.value.map((module) => {
+    const marks = moduleMarks(module, progress.value);
+
+    return { module, marks, solved: countSolved(marks) };
+  }),
+);
+const exerciseTotal = computed(() =>
+  rows.value.reduce((total, row) => total + row.marks.length, 0),
+);
 
 onMounted(async () => {
   unsubscribeProgress = subscribeProgress((nextProgress) => {
@@ -122,97 +125,93 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.path-column {
-  gap: 20px;
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
-.path {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+th {
+  text-align: left;
+  font-weight: 400;
 }
 
-.path-step {
-  display: flex;
-  gap: var(--space-4);
-}
-
-.path-marker {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-}
-
-.path-number {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 2px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
+thead th {
+  border-bottom: 1px solid var(--color-text);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-weight: 600;
+  font-size: var(--font-sm);
+  padding: 0 16px 10px 0;
 }
 
-.path-line {
-  flex: 1;
-  width: 2px;
-  background: var(--color-border);
+tbody th,
+tbody td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 10px 16px 10px 0;
+  vertical-align: middle;
 }
 
-.path-step:last-child .path-line {
-  display: none;
+th:last-child,
+td:last-child {
+  padding-right: 0;
 }
 
-.path-step.is-complete .path-number {
-  border-color: var(--color-success);
-  background: var(--color-success-soft);
-  color: var(--color-success);
-}
-
-.path-step.is-recommended .path-number {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.summary {
-  position: sticky;
-  top: 80px;
-}
-
-.summary .card {
-  display: grid;
-  gap: 10px;
-}
-
-.summary p {
-  margin: 0;
-}
-
-.summary-count {
-  font-size: 30px;
-  font-weight: 800;
-}
-
-.summary-count span {
+.col-number {
+  width: 56px;
   color: var(--color-text-muted);
-  font-size: var(--font-base);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
 }
 
-@media (max-width: 920px) {
-  .summary {
-    position: static;
-  }
+tbody th a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-size);
 }
 
-@media (max-width: 560px) {
-  .path-marker {
+tbody th a:hover {
+  color: var(--color-primary);
+}
+
+.is-recommended .col-number,
+.is-recommended th a,
+.suggested {
+  color: var(--color-primary);
+}
+
+.suggested {
+  display: block;
+  font-size: var(--font-sm);
+}
+
+td.col-pattern {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
+}
+
+.col-marks {
+  width: 110px;
+}
+
+.table-caption {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+@media (max-width: 680px) {
+  .col-pattern {
     display: none;
+  }
+
+  .col-number {
+    width: 36px;
+  }
+
+  .col-marks {
+    --mark-width: 10px;
+    width: 76px;
   }
 }
 </style>

@@ -61,7 +61,9 @@ p {
 }
 
 h2 {
-  font-size: var(--font-md);
+  font-family: var(--font-mono);
+  font-size: var(--font-base);
+  font-weight: 500;
 }
 
 .table-reference > p {

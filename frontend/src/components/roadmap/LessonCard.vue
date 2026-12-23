@@ -1,36 +1,31 @@
 <template>
   <RouterLink
-    class="lesson-row"
+    class="exercise-row"
     :to="`/roadmap/${lesson.module_id}/lessons/${lesson.id}`"
   >
     <span
-      class="lesson-index"
+      class="index"
       :class="{ 'is-done': status === 'Completed', 'is-next': recommended }"
       aria-hidden="true"
     >
-      <svg v-if="status === 'Completed'" viewBox="0 0 24 24">
-        <path d="M5 12.5 10 17l9-10" />
-      </svg>
-      <template v-else>{{ index + 1 }}</template>
+      {{ String(index + 1).padStart(2, "0") }}
     </span>
-    <span class="lesson-main">
+    <span class="main">
       <h3>{{ lesson.title }}</h3>
-      <span class="lesson-objective">{{ lesson.learning_objective }}</span>
-      <span class="lesson-meta">
-        {{ lesson.estimated_minutes || 10 }} min.
-        {{ status === "Completed" ? "Completed." : "" }}
-        <span v-if="recommended" class="badge badge-primary">Suggested next</span>
+      <span class="detail">{{ lesson.learning_objective }}</span>
+      <span class="meta">
+        <span>{{ lesson.estimated_minutes || 10 }} min</span>
+        <span v-if="status === 'Completed'">Completed</span>
+        <span v-if="recommended" class="suggested">Suggested next</span>
       </span>
     </span>
-    <span class="button" :class="{ 'button-primary': recommended }">{{ action }}</span>
   </RouterLink>
 </template>
 
 <script setup>
-import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
-const props = defineProps({
+defineProps({
   lesson: {
     type: Object,
     required: true,
@@ -48,57 +43,38 @@ const props = defineProps({
     default: false,
   },
 });
-
-const action = computed(() => (props.status === "Completed" ? "Review" : "Start"));
 </script>
 
 <style scoped>
-.lesson-row {
+.exercise-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 40px minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: center;
-  padding: var(--space-4) 20px;
+  align-items: baseline;
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-4) 0;
 }
 
-.lesson-row:hover {
-  background: var(--color-surface-muted);
+.exercise-row:hover h3 {
+  color: var(--color-primary);
 }
 
-.lesson-index {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+.index {
   color: var(--color-text-muted);
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
 }
 
-.lesson-index.is-next {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
+.index.is-next,
+.suggested {
+  color: var(--color-primary);
 }
 
-.lesson-index.is-done {
-  border-color: var(--color-success-border);
-  background: var(--color-success-soft);
+.index.is-done {
   color: var(--color-success);
 }
 
-svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3;
-}
-
-.lesson-main {
+.main {
   display: grid;
   gap: 2px;
   min-width: 0;
@@ -106,32 +82,20 @@ svg {
 
 h3 {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.3;
+  font-size: var(--font-md);
+  font-weight: 500;
+  line-height: 1.4;
 }
 
-.lesson-objective {
+.detail {
   color: var(--color-text-muted);
 }
 
-.lesson-meta {
+.meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
+  gap: 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: var(--font-xs);
-  font-weight: 600;
-}
-
-@media (max-width: 560px) {
-  .lesson-row {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-
-  .lesson-row .button {
-    grid-column: 2;
-    justify-self: start;
-  }
+  font-size: var(--font-sm);
 }
 </style>

@@ -3,19 +3,26 @@
     <LoadingState v-if="isLoading" message="Loading module..." />
     <ErrorState v-else-if="errorMessage" title="Could not load module" :message="errorMessage" />
     <template v-else>
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <RouterLink to="/roadmap">Roadmap</RouterLink>
-        <span aria-hidden="true">/</span>
-        <span>Module {{ moduleData.order }}</span>
-      </nav>
-
       <header class="page-header">
-        <p class="page-eyebrow">
-          Module {{ moduleData.order }}
-          {{ roadmapModules.length ? `of ${roadmapModules.length}` : "" }}
-        </p>
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <RouterLink class="text-link" to="/roadmap">Roadmap</RouterLink>
+          <span aria-hidden="true">/</span>
+          <span>
+            Module {{ moduleData.order }}
+            {{ roadmapModules.length ? `of ${roadmapModules.length}` : "" }}
+          </span>
+        </nav>
         <h1 class="page-title">{{ moduleData.title }}</h1>
         <p class="page-subtitle">{{ moduleData.goal }}</p>
+        <div class="module-progress">
+          <ProgressMarks :marks="marks" :current="Boolean(recommendedLessonId)" />
+          <span>
+            {{ countSolved(marks) }} of {{ marks.length }} solved.
+            <template v-if="minutesLeft">
+              About {{ minutesLeft }} minutes of lessons left.
+            </template>
+          </span>
+        </div>
       </header>
 
       <section v-if="earlierModule" class="order-notice">
@@ -28,72 +35,51 @@
         </p>
       </section>
 
-      <div class="split">
-        <div class="split-main">
-          <section class="lesson-section">
-            <h2 class="card-title">Lessons</h2>
-            <ol v-if="moduleData.lessons.length">
-              <li v-for="(lesson, index) in moduleData.lessons" :key="lesson.id">
-                <LessonCard
-                  :lesson="lesson"
-                  :index="index"
-                  :status="getLessonStatus(moduleData.id, lesson.id, progress)"
-                  :recommended="lesson.id === recommendedLessonId"
-                />
-              </li>
-            </ol>
-            <p v-else class="muted no-lessons">
-              Lessons for this module will be added later.
-            </p>
-          </section>
+      <section class="exercises">
+        <h2>Lessons</h2>
+        <ol v-if="moduleData.lessons.length">
+          <li v-for="(lesson, index) in moduleData.lessons" :key="lesson.id">
+            <LessonCard
+              :lesson="lesson"
+              :index="index"
+              :status="getLessonStatus(moduleData.id, lesson.id, progress)"
+              :recommended="lesson.id === recommendedLessonId"
+            />
+          </li>
+        </ol>
+        <p v-else class="muted">Lessons for this module will be added later.</p>
+        <BossProblemCard
+          :module="moduleData"
+          :module-id="moduleData.id"
+          :boss-problem="moduleData.boss_problem"
+          :status="getBossStatus(moduleData.id, progress)"
+          :lessons-remaining="Boolean(recommendedLessonId)"
+        />
+      </section>
 
-          <BossProblemCard
-            :module="moduleData"
-            :module-id="moduleData.id"
-            :boss-problem="moduleData.boss_problem"
-            :status="getBossStatus(moduleData.id, progress)"
-            :lessons-remaining="Boolean(recommendedLessonId)"
-          />
-        </div>
-
-        <aside class="split-side">
-          <section class="card side-card">
-            <h2 class="card-title">Module progress</h2>
-            <ProgressBar :value="completedSteps" :max="totalSteps" label="Module steps completed" />
-            <p class="muted">
-              {{ completedSteps }} of {{ totalSteps }} steps.
-              <template v-if="minutesLeft">
-                About {{ minutesLeft }} minutes of lessons left.
-              </template>
-            </p>
-          </section>
-
-          <section v-if="moduleData.concepts?.length" class="card side-card">
-            <h2 class="card-title">Concepts</h2>
-            <div class="chip-list">
-              <ConceptBadge
-                v-for="concept in moduleData.concepts"
-                :key="concept"
-                :concept="concept"
-              />
-            </div>
-          </section>
-
-          <section v-if="moduleData.difficulty" class="card side-card">
-            <h2 class="card-title">Difficulty</h2>
-            <p class="muted">{{ moduleData.difficulty }}</p>
-          </section>
-
-          <section v-if="buildsOnModules.length" class="card side-card">
-            <h2 class="card-title">Builds on</h2>
-            <ul>
-              <li v-for="related in buildsOnModules" :key="related.id">
-                <RouterLink :to="`/roadmap/${related.id}`">{{ related.title }}</RouterLink>
-              </li>
-            </ul>
-          </section>
-        </aside>
-      </div>
+      <dl class="module-facts">
+        <template v-if="moduleData.concepts?.length">
+          <dt>Concepts</dt>
+          <dd class="mono">{{ moduleData.concepts.join(", ") }}</dd>
+        </template>
+        <template v-if="moduleData.difficulty">
+          <dt>Difficulty</dt>
+          <dd>{{ moduleData.difficulty }}</dd>
+        </template>
+        <template v-if="buildsOnModules.length">
+          <dt>Builds on</dt>
+          <dd>
+            <RouterLink
+              v-for="related in buildsOnModules"
+              :key="related.id"
+              class="text-link related"
+              :to="`/roadmap/${related.id}`"
+            >
+              {{ related.title }}
+            </RouterLink>
+          </dd>
+        </template>
+      </dl>
     </template>
   </section>
 </template>
@@ -105,10 +91,9 @@ import { useRoute } from "vue-router";
 import { fetchModule, fetchRoadmap, prefetchModule } from "../api/roadmap";
 import BossProblemCard from "../components/roadmap/BossProblemCard.vue";
 import LessonCard from "../components/roadmap/LessonCard.vue";
-import ConceptBadge from "../components/ui/ConceptBadge.vue";
 import ErrorState from "../components/ui/ErrorState.vue";
 import LoadingState from "../components/ui/LoadingState.vue";
-import ProgressBar from "../components/ui/ProgressBar.vue";
+import ProgressMarks from "../components/ui/ProgressMarks.vue";
 import {
   getBossStatus,
   getLessonStatus,
@@ -117,6 +102,7 @@ import {
   loadProgress,
   subscribeProgress,
 } from "../services/progressStorage";
+import { countSolved, moduleMarks } from "../utils/progressMarks";
 
 const route = useRoute();
 const moduleData = ref(null);
@@ -148,22 +134,9 @@ const unfinishedLessons = computed(() =>
       getLessonStatus(moduleData.value.id, lesson.id, progress.value) !== "Completed",
   ),
 );
-const totalSteps = computed(
-  () =>
-    (moduleData.value?.lessons?.length || 0) + (moduleData.value?.boss_problem ? 1 : 0),
+const marks = computed(() =>
+  moduleData.value ? moduleMarks(moduleData.value, progress.value) : [],
 );
-const completedSteps = computed(() => {
-  if (!moduleData.value) {
-    return 0;
-  }
-
-  const lessons =
-    (moduleData.value.lessons?.length || 0) - unfinishedLessons.value.length;
-  const boss =
-    getBossStatus(moduleData.value.id, progress.value) === "Completed" ? 1 : 0;
-
-  return lessons + boss;
-});
 const minutesLeft = computed(() =>
   unfinishedLessons.value.reduce(
     (total, lesson) => total + (lesson.estimated_minutes || 10),
@@ -222,86 +195,77 @@ function formatModuleName(moduleId) {
 </script>
 
 <style scoped>
+.module-page {
+  width: 100%;
+  max-width: 820px;
+}
+
 h2,
 p {
   margin: 0;
 }
 
-.crumbs {
-  display: flex;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-weight: 600;
+h2 {
+  font-size: var(--font-md);
+  font-weight: 500;
 }
 
-.crumbs a {
-  color: var(--color-primary);
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.module-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
 }
 
 .order-notice {
   display: grid;
   gap: var(--space-1);
-  border: 1px solid var(--color-primary);
-  border-radius: var(--radius-md);
-  background: var(--color-primary-soft);
-  padding: var(--space-4) 20px;
-}
-
-.order-notice h2 {
-  font-size: var(--font-md);
 }
 
 .order-notice a {
   color: var(--color-primary);
-  font-weight: 800;
 }
 
-.lesson-section {
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+.exercises > h2 {
+  border-bottom: 1px solid var(--color-text);
+  padding-bottom: var(--space-2);
 }
 
-.lesson-section > h2 {
-  padding: var(--space-4) 20px;
-  font-size: 18px;
-}
-
-ol,
-ul {
+ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.lesson-section li {
-  border-top: 1px solid var(--color-border);
-}
-
-.no-lessons {
-  border-top: 1px solid var(--color-border);
-  padding: var(--space-4) 20px;
-}
-
-.side-card {
+.module-facts {
   display: grid;
-  gap: 10px;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
 }
 
-.side-card ul {
-  display: grid;
-  gap: var(--space-2);
+dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
 }
 
-.side-card a {
-  color: var(--color-primary);
-  font-weight: 700;
+dd {
+  margin: 0;
 }
 
-.chip-list {
+.related {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  min-height: 24px;
 }
 </style>

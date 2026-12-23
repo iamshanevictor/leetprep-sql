@@ -36,21 +36,22 @@ p {
 
 ol {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 li {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-4);
 }
 
 strong {
   display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+  font-weight: 500;
 }
 
 .button {

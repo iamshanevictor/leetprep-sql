@@ -1,7 +1,7 @@
 <template>
   <div class="workspace" :data-view="view">
     <TabBar
-      v-model="view"
+      v-model="phoneView"
       class="view-tabs"
       :tabs="viewTabs"
       id-prefix="view"
@@ -49,21 +49,23 @@
     <div class="practice-column">
       <section id="view-panel-code" class="practice" aria-label="Practice">
         <header class="task">
-          <div>
-            <h2>{{ taskLabel }}</h2>
-            <p>{{ prompt }}</p>
-            <div v-if="requiredColumns.length" class="required-columns">
-              <span id="required-columns-label">Columns to return, in order</span>
+          <h2 :class="{ 'is-long': prompt.length > 120 }">{{ prompt }}</h2>
+          <div class="task-details">
+            <template v-if="requiredColumns.length">
+              <span id="required-columns-label" class="visually-hidden">
+                Columns to return, in order
+              </span>
+              <span aria-hidden="true">Return, in order</span>
               <ol aria-labelledby="required-columns-label">
                 <li v-for="column in requiredColumns" :key="column">
                   <code>{{ column }}</code>
                 </li>
               </ol>
-            </div>
+            </template>
+            <span v-if="orderMatters !== null">
+              {{ orderMatters ? "Row order matters." : "Rows in any order." }}
+            </span>
           </div>
-          <span v-if="orderMatters !== null" class="badge">
-            {{ orderMatters ? "Row order matters" : "Any row order" }}
-          </span>
         </header>
         <SqlEditor
           ref="editor"
@@ -88,10 +90,23 @@
       </section>
 
       <div class="practice-actions">
-        <span class="editor-note">
-          DuckDB. Only SELECT and WITH queries are allowed. Tab accepts a suggestion.
-        </span>
+        <details class="editor-help" @keydown.esc="$event.currentTarget.open = false">
+          <summary aria-label="Editor help" title="Editor help">?</summary>
+          <p>
+            DuckDB. Only SELECT and WITH queries are allowed.
+            {{ isMac ? "⌘ Enter" : "Ctrl Enter" }} runs the query. Tab accepts a
+            suggestion.
+          </p>
+        </details>
         <div class="buttons">
+          <button
+            v-if="hints.length"
+            class="button button-quiet hint-button"
+            type="button"
+            @click="showHints"
+          >
+            Hint
+          </button>
           <button
             class="button button-quiet"
             type="button"
@@ -108,8 +123,7 @@
             :aria-keyshortcuts="isMac ? 'Meta+Enter' : 'Control+Enter'"
             @click="run"
           >
-            {{ isRunning ? "Running..." : "Run query" }}
-            <kbd aria-hidden="true">{{ isMac ? "⌘ Enter" : "Ctrl Enter" }}</kbd>
+            {{ isRunning ? "Running..." : "Run" }}
           </button>
           <button
             class="button button-primary submit-button"
@@ -117,7 +131,7 @@
             :disabled="busy"
             @click="submit"
           >
-            {{ isSubmitting ? "Submitting..." : "Submit answer" }}
+            {{ isSubmitting ? "Submitting..." : "Submit" }}
           </button>
         </div>
       </div>
@@ -145,8 +159,7 @@
           </FeedbackPanel>
           <ResultTable v-if="userResult" :result="userResult" />
           <div v-else-if="!hasFeedback" class="no-results">
-            <strong>No results yet</strong>
-            <span>Run your query to see its output here.</span>
+            No results yet. Run your query to see its output here.
           </div>
         </div>
         <div
@@ -249,24 +262,44 @@ const emit = defineEmits(["update:query", "run", "submit", "reset"]);
 const keywords = ["SELECT", "FROM", "WHERE", "JOIN", "GROUP BY"];
 const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.userAgent || "");
 const editor = ref(null);
-// Phones show one of these at a time; wider screens show them all.
+// Phones show one of material, code and results; wider screens show them all.
 const view = ref("material");
 const materialTab = ref("main");
 const resultTab = ref("yours");
 
 const viewTabs = computed(() => [
-  { id: "material", label: props.materialLabel },
+  { id: "lesson", label: props.materialLabel, controls: "view-panel-material" },
+  { id: "data", label: "Data", controls: "view-panel-material" },
   { id: "code", label: "Code" },
-  { id: "results", label: "Results" },
+  { id: "results", label: "Result" },
 ]);
+// On phones the data has its own view, though it lives in the material panel.
+const phoneView = computed({
+  get() {
+    if (view.value !== "material") {
+      return view.value;
+    }
+
+    return materialTab.value === "data" ? "data" : "lesson";
+  },
+  set(id) {
+    if (id === "lesson" || id === "data") {
+      view.value = "material";
+      materialTab.value = id === "data" ? "data" : "main";
+      return;
+    }
+
+    view.value = id;
+  },
+});
 const materialTabs = computed(() => [
   { id: "main", label: props.materialLabel },
-  { id: "data", label: "Schema & data" },
+  { id: "data", label: "Data" },
   { id: "hints", label: "Hints" },
 ]);
 const resultTabs = [
   { id: "yours", label: "Your result" },
-  { id: "expected", label: "Expected output" },
+  { id: "expected", label: "Expected" },
 ];
 
 // Grading compares column names and their order, so the task states both.
@@ -291,6 +324,11 @@ function reset() {
   emit("reset");
 }
 
+function showHints() {
+  view.value = "material";
+  materialTab.value = "hints";
+}
+
 function showResults() {
   view.value = "results";
   resultTab.value = "yours";
@@ -301,45 +339,44 @@ function showResults() {
 .workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(320px, 36%) minmax(0, 1fr);
+  grid-template-columns: minmax(320px, 440px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-3);
   min-height: 0;
-  padding: var(--space-3);
 }
 
 .view-tabs,
-.keywords {
+.keywords,
+.hint-button {
   display: none;
-}
-
-.material,
-.practice,
-.results,
-.practice-actions {
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
 }
 
 .material,
 .results {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.material {
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-right: 1px solid var(--color-border);
+}
+
+.material > .tab-bar {
+  padding: var(--space-2) 32px 0;
 }
 
 .material-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 20px;
+  padding: 28px 32px 40px;
 }
 
 .material-panel {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 
 .practice-column {
@@ -352,78 +389,104 @@ function showResults() {
 
 .practice {
   flex: none;
-  overflow: hidden;
-  border-bottom: 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  min-width: 0;
 }
 
 .task {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  padding: 14px var(--space-4);
+  padding: 28px 40px 20px;
 }
 
 .task h2 {
   margin: 0;
-  color: var(--color-primary);
-  font-size: var(--font-xs);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--font-lg);
+  font-weight: 400;
+  line-height: 1.4;
 }
 
-.task p {
-  margin: 2px 0 0;
-  font-size: 15px;
+/* Boss prompts run to a paragraph, which is too much to read at headline size. */
+.task h2.is-long {
+  font-size: var(--font-md);
+  line-height: 1.6;
 }
 
-.required-columns {
+.task-details {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
   margin-top: var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--font-sm);
 }
 
-.required-columns ol {
+.task-details ol {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.required-columns code {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  color: var(--color-text);
-  padding: 2px 6px;
+.task-details li:not(:last-child)::after {
+  content: ",\00a0";
 }
 
-.task .badge {
-  flex: none;
+.task-details code {
+  color: var(--color-text);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .practice-actions {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
-  padding: 10px var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-3) 40px;
 }
 
-.editor-note {
+.editor-help {
+  position: relative;
+}
+
+.editor-help summary {
+  display: grid;
+  place-items: center;
+  width: var(--target-size);
+  height: var(--target-size);
+  margin-left: -16px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.editor-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.editor-help p {
+  position: absolute;
+  top: 100%;
+  left: -16px;
+  z-index: 5;
+  width: max-content;
+  max-width: 320px;
+  margin: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
   color: var(--color-text-muted);
   font-size: var(--font-sm);
+  padding: var(--space-3) var(--space-4);
 }
 
 .buttons {
@@ -433,63 +496,52 @@ function showResults() {
   margin-left: auto;
 }
 
-kbd {
-  color: var(--color-text-muted);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .results {
   flex: 1 0 auto;
   min-height: 220px;
-  margin-top: var(--space-3);
+}
+
+.results > .tab-bar {
+  padding: var(--space-2) 40px 0;
 }
 
 .result-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-4) 40px 32px;
 }
 
 .no-results {
-  display: grid;
-  justify-items: center;
-  border: 1px dashed var(--color-border-strong);
-  border-radius: var(--radius-sm);
   color: var(--color-text-muted);
-  padding: 32px var(--space-4);
-  text-align: center;
-}
-
-.no-results strong {
-  color: var(--color-text);
 }
 
 @media (max-width: 900px) {
   .workspace {
     display: flex;
     flex-direction: column;
-    gap: 0;
     /* Keeps the fixed action bar from covering the end of the page. */
-    padding: 0 0 80px;
+    padding-bottom: 80px;
   }
 
   .view-tabs {
     display: flex;
-    background: var(--color-surface);
+    gap: 0;
+    border-bottom: 1px solid var(--color-border);
+    padding: 0 var(--space-4);
   }
 
   .view-tabs :deep(button) {
     flex: 1;
   }
 
-  .material,
-  .practice,
-  .results {
-    margin: var(--space-3) var(--space-3) 0;
+  .material > .tab-bar {
+    display: none;
+  }
+
+  .material {
+    border-right: 0;
   }
 
   .material-body,
@@ -497,9 +549,16 @@ kbd {
     overflow: visible;
   }
 
-  .practice {
-    border-bottom: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+  .material-body,
+  .task,
+  .result-panel {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .results > .tab-bar {
+    padding-right: 20px;
+    padding-left: 20px;
   }
 
   .workspace:not([data-view="material"]) .material,
@@ -512,18 +571,20 @@ kbd {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    border-top: 1px solid var(--color-border);
-    padding: var(--space-2);
+    background: var(--color-code-bg);
+    padding: var(--space-2) var(--space-3);
   }
 
   .keywords button {
+    flex: 1 0 auto;
     min-height: var(--target-size);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
-    background: var(--color-surface);
+    background: var(--color-bg);
     color: var(--color-text);
     font-family: var(--font-mono);
-    padding: 0 var(--space-3);
+    font-size: var(--font-xs);
+    padding: 0 var(--space-2);
   }
 
   .practice-actions {
@@ -532,15 +593,20 @@ kbd {
     bottom: 0;
     left: 0;
     z-index: 10;
-    border-width: 1px 0 0;
-    border-radius: 0;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 0;
+    background: var(--color-bg);
     padding: var(--space-3) var(--space-4)
       calc(var(--space-3) + env(safe-area-inset-bottom));
   }
 
-  .editor-note,
-  kbd {
+  .editor-help {
     display: none;
+  }
+
+  .hint-button {
+    display: inline-flex;
+    margin-right: auto;
   }
 
   .buttons {
@@ -558,7 +624,7 @@ kbd {
   }
 
   .submit-button {
-    flex: 2;
+    flex: 1.5;
   }
 }
 </style>

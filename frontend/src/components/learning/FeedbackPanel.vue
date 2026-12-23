@@ -42,10 +42,8 @@ const statusLabel = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-muted);
-  padding: 12px 14px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-4);
 }
 
 strong,
@@ -53,27 +51,13 @@ p {
   margin: 0;
 }
 
-.is-success {
-  border-color: var(--color-success-border);
-  background: var(--color-success-soft);
+strong {
+  font-size: var(--font-md);
+  font-weight: 500;
 }
 
 .is-success strong {
   color: var(--color-success);
-}
-
-.is-incorrect {
-  border-color: var(--color-warning-border);
-  background: var(--color-warning-soft);
-}
-
-.is-incorrect strong {
-  color: var(--color-warning-text);
-}
-
-.is-error {
-  border-color: var(--color-danger-border);
-  background: var(--color-danger-soft);
 }
 
 .is-error strong {
@@ -83,10 +67,11 @@ p {
 .error-detail {
   width: 100%;
   border-radius: var(--radius-sm);
-  background: #3b1111;
-  color: #ffe4e4;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--font-sm);
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-3);
   white-space: pre-wrap;
 }
 </style>

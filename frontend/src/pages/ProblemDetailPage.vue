@@ -2,7 +2,6 @@
   <section class="page">
     <RouterLink class="back-link" to="/problems">Back to Problems</RouterLink>
     <PageHeader
-      eyebrow="Problem workspace"
       title="Problem Details"
       subtitle="Standalone problem details will appear here once practice problems are added."
     />

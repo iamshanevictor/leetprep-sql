@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell" :class="{ 'has-tab-bar': !isWorkspaceRoute }">
+  <div class="app-shell">
     <!-- The workspaces bring their own header, so the editor gets the height. -->
     <AppNavbar v-if="!isWorkspaceRoute" />
     <main :class="isWorkspaceRoute ? 'workspace-container' : 'page-container'">
