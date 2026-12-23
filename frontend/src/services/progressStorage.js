@@ -6,6 +6,7 @@ const EMPTY_PROGRESS = {
   completedLessons: {},
   completedBossProblems: {},
   draftQueries: {},
+  failedAttempts: {},
   lastVisited: null,
   practiceDates: [],
 };
@@ -39,6 +40,16 @@ export function saveDraftQuery(contentKey, query) {
 
 export function getDraftQuery(contentKey) {
   return loadProgress().draftQueries[contentKey] || "";
+}
+
+export function recordFailedAttempt(contentKey) {
+  updateProgress((progress) => {
+    progress.failedAttempts[contentKey] = (progress.failedAttempts[contentKey] || 0) + 1;
+  });
+}
+
+export function getFailedAttempts(contentKey) {
+  return loadProgress().failedAttempts[contentKey] || 0;
 }
 
 export function setLastVisited(location) {
@@ -214,6 +225,7 @@ function normalizeProgress(progress) {
     completedLessons: progress?.completedLessons || {},
     completedBossProblems: progress?.completedBossProblems || {},
     draftQueries: progress?.draftQueries || {},
+    failedAttempts: progress?.failedAttempts || {},
     practiceDates: Array.isArray(progress?.practiceDates) ? progress.practiceDates : [],
   };
 }

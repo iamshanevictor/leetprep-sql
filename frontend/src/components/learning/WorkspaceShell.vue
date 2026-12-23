@@ -141,6 +141,14 @@
             :success-label="successLabel"
           >
             <slot v-if="feedback.status === 'success'" name="success-action" />
+            <button
+              v-else-if="solutionAvailable && feedback.status === 'incorrect'"
+              class="button"
+              type="button"
+              @click="resultTab = 'solution'"
+            >
+              Show solution
+            </button>
           </FeedbackPanel>
           <ResultTable v-if="userResult" :result="userResult" />
           <div v-else-if="!hasFeedback" class="no-results">
@@ -159,14 +167,35 @@
             empty-message="Expected output is not available."
           />
         </div>
+        <div
+          v-if="solutionAvailable"
+          v-show="resultTab === 'solution'"
+          id="result-panel-solution"
+          class="result-panel"
+          role="tabpanel"
+          aria-labelledby="result-tab-solution"
+        >
+          <template v-if="solution">
+            <pre class="code-block"><code>{{ formatSqlForDisplay(solution.query) }}</code></pre>
+            <p v-if="solution.explanation" class="solution-note">{{ solution.explanation }}</p>
+          </template>
+          <template v-else-if="solutionError">
+            <p class="solution-note">{{ solutionError }}</p>
+            <button class="button retry" type="button" @click="$emit('show-solution')">
+              Try again
+            </button>
+          </template>
+          <p v-else class="solution-note">Loading solution...</p>
+        </div>
       </section>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
+import { formatSqlForDisplay } from "../../utils/sqlFormatter";
 import TabBar from "../ui/TabBar.vue";
 import FeedbackPanel from "./FeedbackPanel.vue";
 import HintPanel from "./HintPanel.vue";
@@ -245,9 +274,27 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  solutionAvailable: {
+    type: Boolean,
+    default: false,
+  },
+  solution: {
+    type: Object,
+    default: null,
+  },
+  solutionError: {
+    type: String,
+    default: "",
+  },
 });
 
-const emit = defineEmits(["update:query", "run", "submit", "reset"]);
+const emit = defineEmits([
+  "update:query",
+  "run",
+  "submit",
+  "reset",
+  "show-solution",
+]);
 
 const keywords = ["SELECT", "FROM", "WHERE", "JOIN", "GROUP BY"];
 const isMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.userAgent || "");
@@ -280,6 +327,7 @@ const resultTabs = computed(() => [
   { id: "table", label: props.schema.length > 1 ? "Tables" : "Table" },
   { id: "yours", label: "Result" },
   { id: "expected", label: "Expected" },
+  ...(props.solutionAvailable ? [{ id: "solution", label: "Solution" }] : []),
 ]);
 
 // Grading compares column names and their order, so the task states both.
@@ -288,6 +336,12 @@ const busy = computed(() => props.isRunning || props.isSubmitting);
 const hasFeedback = computed(
   () => props.feedback.status !== "neutral" || Boolean(props.feedback.message),
 );
+
+watch(resultTab, (tab) => {
+  if (tab === "solution") {
+    emit("show-solution");
+  }
+});
 
 function run() {
   showResults();
@@ -521,8 +575,23 @@ function showResults() {
   max-height: none;
 }
 
-.no-results {
+/* The pane already has the code background, so the solution sits on white. */
+.result-panel .code-block {
+  background: var(--color-bg);
+}
+
+.no-results,
+.solution-note {
   color: var(--color-text-muted);
+}
+
+.solution-note {
+  max-width: 640px;
+  margin: 0;
+}
+
+.retry {
+  width: fit-content;
 }
 
 @media (max-width: 900px) {

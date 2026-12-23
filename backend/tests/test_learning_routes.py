@@ -125,3 +125,47 @@ def test_content_endpoints_do_not_send_the_answer(url, key):
     assert "expected_query" not in content
     assert "explanation" not in content
     assert "expected_query" not in content.get("practice", {})
+
+
+@pytest.mark.parametrize(
+    "base",
+    [
+        "/api/modules/module_01_salary_comparison/lessons/lesson_01_group_by_avg",
+        "/api/modules/module_01_salary_comparison/boss",
+    ],
+)
+def test_solution_endpoint_returns_a_query_that_passes(base):
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.get(f"{base}/solution")
+        assert response.status_code == 200
+        solution = response.get_json()["solution"]
+        graded = client.post(f"{base}/submit", json={"query": solution["query"]})
+
+    assert graded.get_json()["is_correct"] is True
+
+
+def test_boss_solution_explains_itself():
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.get("/api/modules/module_01_salary_comparison/boss/solution")
+
+    assert response.get_json()["solution"]["explanation"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/api/modules/module_01_salary_comparison/lessons/no_such_lesson/solution",
+        "/api/modules/no_such_module/boss/solution",
+    ],
+)
+def test_solution_endpoint_for_missing_content(url):
+    app = create_app()
+
+    with app.test_client() as client:
+        response = client.get(url)
+
+    assert response.status_code == 404

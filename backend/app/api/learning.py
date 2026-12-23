@@ -74,6 +74,16 @@ def submit_lesson_query(module_id, lesson_id):
     return jsonify(grade_submission(lesson, query))
 
 
+@learning_bp.get("/modules/<module_id>/lessons/<lesson_id>/solution")
+def lesson_solution(module_id, lesson_id):
+    """Return a lesson's answer, which its content response leaves out."""
+    lesson = get_lesson(module_id, lesson_id)
+    if lesson is None:
+        return jsonify({"error": "Lesson not found"}), 404
+
+    return _solution_response(lesson)
+
+
 @learning_bp.get("/modules/<module_id>/boss")
 def boss_problem_detail(module_id):
     """Return a full boss problem."""
@@ -109,6 +119,28 @@ def submit_boss_query(module_id):
 
     query = (request.get_json(silent=True) or {}).get("query", "")
     return jsonify(grade_submission(boss_problem, query))
+
+
+@learning_bp.get("/modules/<module_id>/boss/solution")
+def boss_solution(module_id):
+    """Return a boss problem's answer and the reasoning behind it."""
+    boss_problem = get_boss_problem(module_id)
+    if boss_problem is None:
+        return jsonify({"error": "Boss problem not found"}), 404
+
+    return _solution_response(boss_problem)
+
+
+def _solution_response(content):
+    # The browser decides when to offer this. There are no accounts, so the
+    # server cannot tell how many times a learner has tried.
+    query = _get_expected_query(content)
+    if query is None:
+        return jsonify({"error": "Solution not found"}), 404
+
+    return jsonify(
+        {"solution": {"query": query, "explanation": content.get("explanation", "")}}
+    )
 
 
 def _with_expected_result(content):

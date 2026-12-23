@@ -250,6 +250,77 @@ test("the task lists the columns the answer has to return", async ({ page }) => 
   ).toHaveText(["department_id", "total_salary"]);
 });
 
+test.describe("solution", () => {
+  const lessonPath =
+    "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
+  const answer = "SELECT department_id, SUM(salary) AS total_salary FROM employees;";
+  let isCorrect;
+  let solutionRequests;
+
+  test.beforeEach(async ({ page }) => {
+    isCorrect = false;
+    solutionRequests = 0;
+    await page.route("**/lessons/lesson_01_group_by_avg/submit", async (route) => {
+      const result = { columns: ["answer"], rows: [[42]] };
+      await route.fulfill({
+        json: {
+          is_correct: isCorrect,
+          feedback: isCorrect ? "All rows match." : "Some rows differ.",
+          user_result: result,
+          expected_result: result,
+        },
+      });
+    });
+    await page.route("**/lessons/lesson_01_group_by_avg/solution", async (route) => {
+      solutionRequests += 1;
+      await route.fulfill({ json: { solution: { query: answer, explanation: "" } } });
+    });
+    await page.goto(lessonPath);
+  });
+
+  async function submit(page) {
+    await page.getByRole("button", { name: "Check answer" }).click();
+    await expect(page.getByRole("button", { name: "Check answer" })).toBeEnabled();
+  }
+
+  test("is offered after three failed submissions and fetched only when asked", async ({
+    page,
+  }) => {
+    const offer = page.getByRole("button", { name: "Show solution" });
+
+    // An empty editor is not an attempt.
+    await submit(page);
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.type("SELECT 1;");
+    await submit(page);
+    await submit(page);
+    await expect(page.getByText("Some rows differ.")).toBeVisible();
+    await expect(offer).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Solution" })).toHaveCount(0);
+
+    await submit(page);
+    await expect(offer).toBeVisible();
+    expect(solutionRequests).toBe(0);
+
+    await offer.click();
+    await expect(page.locator("pre", { hasText: "SUM(salary)" }).last()).toBeVisible();
+    expect(solutionRequests).toBe(1);
+  });
+
+  test("stays available on a later visit to a solved exercise", async ({ page }) => {
+    isCorrect = true;
+    await page.getByLabel("SQL query editor").click();
+    await page.keyboard.type("SELECT 1;");
+    await submit(page);
+    await expect(page.getByRole("tab", { name: "Solution" })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("tab", { name: "Solution" }).click();
+
+    await expect(page.locator("pre", { hasText: "SUM(salary)" }).last()).toBeVisible();
+  });
+});
+
 test.describe("workspace", () => {
   const lessonPath =
     "/roadmap/module_01_salary_comparison/lessons/lesson_01_group_by_avg";
