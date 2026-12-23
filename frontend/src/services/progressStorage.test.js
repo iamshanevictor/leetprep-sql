@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { getRecommendedLesson, getRecommendedModule } from "./progressStorage";
+import {
+  getFailedAttempts,
+  getRecommendedLesson,
+  getRecommendedModule,
+  loadProgress,
+  recordFailedAttempt,
+} from "./progressStorage";
 
 const first = { id: "one", order: 1, lessons_count: 1 };
 const second = { id: "two", order: 2, lessons_count: 1 };
@@ -34,5 +40,29 @@ describe("getRecommendedLesson", () => {
 
   it("returns null when every lesson is finished", () => {
     expect(getRecommendedLesson(module, progressWith(["one/a", "one/b"]))).toBeNull();
+  });
+});
+
+describe("failed attempts", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("counts each exercise separately", () => {
+    recordFailedAttempt("one/a");
+    recordFailedAttempt("one/a");
+    recordFailedAttempt("one/boss");
+
+    expect(getFailedAttempts("one/a")).toBe(2);
+    expect(getFailedAttempts("one/boss")).toBe(1);
+    expect(getFailedAttempts("one/b")).toBe(0);
+  });
+
+  it("reads progress saved before attempts were counted", () => {
+    window.localStorage.setItem(
+      "leetprep-sql-progress-v1",
+      JSON.stringify({ version: 1, completedLessons: { "one/a": "done" } }),
+    );
+
+    expect(getFailedAttempts("one/a")).toBe(0);
+    expect(loadProgress().completedLessons["one/a"]).toBe("done");
   });
 });

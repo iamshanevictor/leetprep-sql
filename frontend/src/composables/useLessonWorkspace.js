@@ -3,6 +3,7 @@ import { useRoute } from "vue-router";
 
 import {
   fetchLesson,
+  fetchLessonSolution,
   fetchModule,
   prefetchBossProblem,
   prefetchLesson,
@@ -12,11 +13,13 @@ import {
 import {
   getDraftQuery,
   getLessonKey,
+  getLessonStatus,
   markLessonComplete,
   saveDraftQuery,
   setLastVisited,
 } from "../services/progressStorage";
 import { describeRun } from "../utils/describeRun";
+import { useSolution } from "./useSolution";
 
 export function useLessonWorkspace() {
   const route = useRoute();
@@ -30,6 +33,16 @@ export function useLessonWorkspace() {
   const isRunning = ref(false);
   const isSubmitting = ref(false);
   const errorMessage = ref("");
+  const {
+    solutionAvailable,
+    solution,
+    solutionError,
+    resetSolution,
+    recordSubmission,
+    showSolution,
+  } = useSolution(() =>
+    fetchLessonSolution(route.params.moduleId, route.params.lessonId),
+  );
 
   const contentKey = computed(() =>
     getLessonKey(route.params.moduleId, route.params.lessonId),
@@ -87,6 +100,10 @@ export function useLessonWorkspace() {
     userResult.value = null;
     expectedResult.value = null;
     feedback.value = { status: "neutral", message: "" };
+    resetSolution(
+      contentKey.value,
+      getLessonStatus(route.params.moduleId, route.params.lessonId) === "Completed",
+    );
 
     try {
       const data = await fetchLesson(route.params.moduleId, route.params.lessonId);
@@ -136,6 +153,8 @@ export function useLessonWorkspace() {
   async function submitQuery() {
     isSubmitting.value = true;
     feedback.value = { status: "neutral", message: "Checking your answer..." };
+    const submittedKey = contentKey.value;
+    const submittedQuery = query.value;
 
     try {
       const data = await submitLessonQuery(
@@ -144,6 +163,7 @@ export function useLessonWorkspace() {
         query.value,
       );
 
+      recordSubmission(submittedKey, submittedQuery, data.is_correct);
       userResult.value = data.user_result;
       expectedResult.value = data.expected_result;
       feedback.value = {
@@ -175,6 +195,10 @@ export function useLessonWorkspace() {
   }
 
   return {
+    solutionAvailable,
+    solution,
+    solutionError,
+    showSolution,
     resetWorkspace,
     route,
     lesson,
