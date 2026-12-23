@@ -65,6 +65,14 @@ export function submitLessonQuery(moduleId, lessonId, query) {
   });
 }
 
+export function fetchLessonSolution(moduleId, lessonId) {
+  return apiRequest(`/modules/${moduleId}/lessons/${lessonId}/solution`);
+}
+
+export function fetchBossSolution(moduleId) {
+  return apiRequest(`/modules/${moduleId}/boss/solution`);
+}
+
 export function fetchBossProblem(moduleId) {
   if (!cache.bosses.has(moduleId)) {
     cache.bosses.set(

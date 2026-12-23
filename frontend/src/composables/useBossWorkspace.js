@@ -3,12 +3,14 @@ import { useRoute } from "vue-router";
 
 import {
   fetchBossProblem,
+  fetchBossSolution,
   fetchModule,
   runBossQuery,
   submitBossQuery,
 } from "../api/roadmap";
 import {
   getBossKey,
+  getBossStatus,
   getDraftQuery,
   getRecommendedLesson,
   loadProgress,
@@ -18,6 +20,7 @@ import {
   subscribeProgress,
 } from "../services/progressStorage";
 import { describeRun } from "../utils/describeRun";
+import { useSolution } from "./useSolution";
 
 export function useBossWorkspace() {
   const route = useRoute();
@@ -33,6 +36,14 @@ export function useBossWorkspace() {
   const errorMessage = ref("");
   const progress = ref(loadProgress());
   let unsubscribeProgress = null;
+  const {
+    solutionAvailable,
+    solution,
+    solutionError,
+    resetSolution,
+    recordSubmission,
+    showSolution,
+  } = useSolution(() => fetchBossSolution(route.params.moduleId));
 
   const contentKey = computed(() => getBossKey(route.params.moduleId));
   const nextIncompleteLesson = computed(() =>
@@ -71,6 +82,10 @@ export function useBossWorkspace() {
     userResult.value = null;
     expectedResult.value = null;
     feedback.value = { status: "neutral", message: "" };
+    resetSolution(
+      contentKey.value,
+      getBossStatus(route.params.moduleId) === "Completed",
+    );
 
     try {
       const [moduleResponse, data] = await Promise.all([
@@ -119,9 +134,12 @@ export function useBossWorkspace() {
   async function submitQuery() {
     isSubmitting.value = true;
     feedback.value = { status: "neutral", message: "Checking your answer..." };
+    const submittedKey = contentKey.value;
+    const submittedQuery = query.value;
 
     try {
       const data = await submitBossQuery(route.params.moduleId, query.value);
+      recordSubmission(submittedKey, submittedQuery, data.is_correct);
       userResult.value = data.user_result;
       expectedResult.value = data.expected_result;
       feedback.value = {
@@ -153,6 +171,10 @@ export function useBossWorkspace() {
   }
 
   return {
+    solutionAvailable,
+    solution,
+    solutionError,
+    showSolution,
     resetWorkspace,
     route,
     bossProblem,

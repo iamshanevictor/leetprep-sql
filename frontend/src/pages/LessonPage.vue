@@ -30,6 +30,10 @@
       :feedback="feedback"
       :is-running="isRunning"
       :is-submitting="isSubmitting"
+      :solution-available="solutionAvailable"
+      :solution="solution"
+      :solution-error="solutionError"
+      @show-solution="showSolution"
       @run="runQuery"
       @submit="submitQuery"
       @reset="resetWorkspace"
@@ -102,6 +106,10 @@ const {
   runQuery,
   submitQuery,
   resetWorkspace,
+  solutionAvailable,
+  solution,
+  solutionError,
+  showSolution,
 } = useLessonWorkspace();
 </script>
 
